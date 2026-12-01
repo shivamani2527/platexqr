@@ -1,0 +1,2400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PlateVision — Meal Portion Auditor & QR Distribution Web App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+:root {
+  --bg: #f6f5f0;
+  --surface: #ffffff;
+  --surface-alt: #faf9f5;
+  --ink: #14181f;
+  --ink-muted: #556070;
+  --border: #e3e0d6;
+  --accent: #d97706;
+  --accent-dark: #b45309;
+  --accent-soft: #fef3c7;
+  --emerald: #059669;
+  --emerald-soft: #d1fae5;
+  --rose: #dc2626;
+  --rose-soft: #fee2e2;
+  --sky: #0284c7;
+  --sky-soft: #e0f2fe;
+  --radius: 14px;
+  --shadow: 0 1px 3px rgba(17, 24, 39, 0.06), 0 8px 24px rgba(17, 24, 39, 0.04);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.5;
+  overflow-x: hidden;
+  position: relative;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(245, 158, 11, 0.11), transparent 40%),
+    radial-gradient(circle at 82% 22%, rgba(5, 150, 105, 0.09), transparent 42%),
+    radial-gradient(circle at 50% 85%, rgba(2, 132, 199, 0.07), transparent 45%);
+  animation: bgDrift 18s ease-in-out infinite alternate;
+}
+@keyframes bgDrift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-2%, 1.5%, 0) scale(1.04); }
+}
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(14px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes modalPop {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes spinReverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes scanSweep {
+  0%, 100% { top: 10%; opacity: 0.2; }
+  50% { top: 84%; opacity: 0.95; }
+}
+@keyframes pulseHalo {
+  0%, 100% { transform: scale(1); opacity: 0.75; }
+  50% { transform: scale(1.18); opacity: 0.25; }
+}
+@keyframes shimmerSlide {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+code, .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+.hidden { display: none !important; }
+.topbar {
+  position: sticky; top: 0; z-index: 40;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+.topbar-inner {
+  max-width: 1280px; margin: 0 auto; padding: 12px 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark {
+  width: 38px; height: 38px; border-radius: 11px;
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #059669 100%);
+  background-size: 200% 200%;
+  color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 18px;
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.28);
+  transition: transform 0.25s cubic-bezier(.2,.8,.2,1);
+}
+.brand:hover .brand-mark { transform: rotate(-6deg) scale(1.06); }
+.brand-title { font-weight: 800; font-size: 18px; letter-spacing: -0.02em; }
+.brand-sub { font-size: 12px; color: var(--ink-muted); }
+.topbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+  border-radius: 999px; font-size: 12px; font-weight: 600;
+  border: 1px solid var(--border); background: var(--surface-alt); color: var(--ink);
+}
+.pill-btn { cursor: pointer; transition: all 0.18s ease; }
+.pill-btn:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; position: relative; }
+.dot.ok { background: var(--emerald); box-shadow: 0 0 0 3px var(--emerald-soft); animation: pulseHalo 2.2s ease-in-out infinite; }
+.dot.warn { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.dot.err { background: var(--rose); box-shadow: 0 0 0 3px var(--rose-soft); }
+.badge {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+  transition: transform 0.15s ease;
+}
+.badge-green { background: var(--emerald-soft); color: #065f46; }
+.badge-amber { background: var(--accent-soft); color: #92400e; }
+.badge-red { background: var(--rose-soft); color: #991b1b; }
+.badge-sky { background: var(--sky-soft); color: #075985; }
+.badge-slate { background: #e5e7eb; color: #374151; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 16px; border-radius: 10px; border: 1px solid transparent;
+  font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+  transition: transform 0.16s cubic-bezier(.2,.8,.2,1), box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+.btn:hover:not(:disabled) { transform: translateY(-1.5px); box-shadow: 0 6px 16px rgba(17, 24, 39, 0.1); }
+.btn:active:not(:disabled) { transform: translateY(0) scale(0.98); }
+.btn-primary { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #d97706 0%, #b45309 100%); }
+.btn-emerald { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; }
+.btn-emerald:hover:not(:disabled) { background: linear-gradient(135deg, #059669 0%, #047857 100%); }
+.btn-outline { background: var(--surface); color: var(--ink); border-color: var(--border); }
+.btn-outline:hover:not(:disabled) { border-color: #b8b3a6; background: var(--surface-alt); }
+.btn-sm { padding: 6px 11px; font-size: 12.5px; border-radius: 8px; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.container { max-width: 1280px; margin: 0 auto; padding: 24px 20px 60px; }
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 20px;
+  animation: fadeSlideUp 0.42s cubic-bezier(.2,.8,.2,1) both;
+  transition: box-shadow 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
+}
+.card:hover { box-shadow: 0 4px 12px rgba(17, 24, 39, 0.06), 0 14px 30px rgba(17, 24, 39, 0.07); }
+.card-title { font-size: 16px; font-weight: 700; margin: 0 0 4px; }
+.card-sub { font-size: 13px; color: var(--ink-muted); margin: 0 0 16px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 960px) {
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-3, .grid-2 { grid-template-columns: 1fr; }
+}
+.auth-shell { max-width: 480px; margin: 22px auto 0; }
+.auth-card { position: relative; overflow: hidden; }
+.auth-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+  background: linear-gradient(90deg, #f59e0b, #10b981, #0284c7, #f59e0b);
+  background-size: 200% 100%;
+  animation: shimmerSlide 4s linear infinite;
+}
+/* High-Impact Compact Login Scanner Animation */
+.login-anim-wrap {
+  display: flex; align-items: center; gap: 14px;
+  padding: 10px 12px; margin-bottom: 16px; border-radius: 12px;
+  background: linear-gradient(135deg, #fffbeb 0%, #ecfdf5 100%);
+  border: 1px solid #fde68a;
+}
+.scanner-emblem {
+  position: relative; width: 58px; height: 58px; flex-shrink: 0;
+  display: grid; place-items: center;
+}
+.scanner-ring-outer {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 2.5px dashed rgba(217, 119, 6, 0.7);
+  animation: spinSlow 9s linear infinite;
+}
+.scanner-ring-inner {
+  position: absolute; inset: 7px; border-radius: 50%;
+  border: 2px solid transparent; border-top-color: #059669; border-right-color: #0284c7;
+  animation: spinReverse 4s linear infinite;
+}
+.scanner-core {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: linear-gradient(145deg, #16222f, #243647);
+  color: #fcd34d; display: grid; place-items: center;
+  font-weight: 800; font-size: 12px; letter-spacing: 0.02em;
+  position: relative; overflow: hidden;
+  box-shadow: 0 4px 10px rgba(20, 24, 31, 0.25);
+}
+.scanner-beam {
+  position: absolute; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, #34d399, #fbbf24, transparent);
+  box-shadow: 0 0 8px #34d399;
+  animation: scanSweep 2.1s ease-in-out infinite;
+}
+.login-anim-text strong { display: block; font-size: 15px; font-weight: 800; color: var(--ink); }
+.login-anim-text span { display: block; font-size: 12px; color: var(--ink-muted); }
+.tabs {
+  display: inline-flex; background: var(--bg); padding: 4px; border-radius: 11px;
+  border: 1px solid var(--border); gap: 4px; margin-bottom: 18px;
+}
+.tab-btn {
+  border: none; background: transparent; padding: 8px 15px; border-radius: 8px;
+  font-family: inherit; font-size: 13px; font-weight: 600; color: var(--ink-muted); cursor: pointer;
+  transition: all 0.18s ease;
+}
+.tab-btn:hover { color: var(--ink); }
+.tab-btn.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,0.09); }
+.mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.mode-option {
+  border: 1.5px solid var(--border); border-radius: 11px; padding: 10px 12px;
+  cursor: pointer; background: var(--surface-alt); text-align: left; font-family: inherit;
+  transition: all 0.18s cubic-bezier(.2,.8,.2,1);
+}
+.mode-option:hover { border-color: #d6c8a8; transform: translateY(-1px); }
+.mode-option.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 4px 12px rgba(217, 119, 6, 0.14); }
+.mode-option strong { display: block; font-size: 13px; color: var(--ink); }
+.mode-option span { font-size: 11.5px; color: var(--ink-muted); }
+.field { margin-bottom: 13px; }
+.field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 5px; color: var(--ink); }
+.field input, .field select, .field textarea {
+  width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border);
+  background: var(--surface); font-family: inherit; font-size: 13.5px; color: var(--ink);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.field input:focus, .field select:focus, .field textarea:focus {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.14);
+}
+.demo-box { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border); }
+.kpi-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  animation: fadeSlideUp 0.36s cubic-bezier(.2,.8,.2,1) both;
+}
+.kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(17, 24, 39, 0.06); }
+.kpi-label { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.kpi-value { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; margin: 4px 0 2px; }
+.kpi-sub { font-size: 12px; color: var(--ink-muted); }
+.pass-card { display: grid; grid-template-columns: 270px 1fr; gap: 24px; align-items: center; }
+@media (max-width: 760px) { .pass-card { grid-template-columns: 1fr; } }
+.qr-frame {
+  position: relative; overflow: hidden;
+  background: #fff; border: 2px solid var(--ink); border-radius: 16px; padding: 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.qr-frame::after {
+  content: ''; position: absolute; left: 16px; right: 16px; height: 2px; top: 18px;
+  background: linear-gradient(90deg, transparent, rgba(5, 150, 105, 0.75), transparent);
+  box-shadow: 0 0 8px rgba(5, 150, 105, 0.55);
+  pointer-events: none;
+  animation: scanSweep 3.2s ease-in-out infinite;
+}
+.qr-frame canvas { width: 220px; height: 220px; image-rendering: pixelated; }
+.status-banner {
+  padding: 12px 16px; border-radius: 11px; font-size: 13.5px; font-weight: 600;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px;
+  animation: fadeSlideUp 0.3s ease both;
+}
+.status-banner.eligible { background: var(--accent-soft); color: #92400e; border: 1px solid #fcd34d; }
+.status-banner.served { background: var(--emerald-soft); color: #065f46; border: 1px solid #6ee7b7; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th {
+  text-align: left; padding: 10px 12px; font-size: 11.5px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.04em; color: var(--ink-muted); border-bottom: 1px solid var(--border); background: var(--surface-alt);
+}
+td { padding: 10px 12px; border-bottom: 1px solid #efede6; vertical-align: middle; transition: background 0.14s ease; }
+tbody tr:hover td { background: #faf8f2; }
+.cv-stage {
+  position: relative; background: #10151c; border-radius: 12px; overflow: hidden;
+  min-height: 320px; display: grid; place-items: center; border: 1px solid #26303d;
+}
+.cv-stage.scanning::after {
+  content: ''; position: absolute; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, transparent, #38bdf8, #34d399, transparent);
+  box-shadow: 0 0 14px #38bdf8;
+  animation: scanSweep 1.1s ease-in-out infinite;
+}
+.cv-stage canvas { max-width: 100%; max-height: 400px; display: block; }
+.progress-bar { width: 100%; height: 8px; border-radius: 999px; background: #ebe8df; overflow: hidden; }
+.progress-fill {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #059669);
+  transition: width 0.5s cubic-bezier(.2,.8,.2,1);
+}
+.tab-panel-anim { animation: fadeSlideUp 0.28s cubic-bezier(.2,.8,.2,1) both; }
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 100; background: rgba(17, 24, 39, 0.55);
+  backdrop-filter: blur(4px);
+  display: grid; place-items: center; padding: 20px;
+}
+.modal {
+  background: var(--surface); border-radius: 16px; max-width: 560px; width: 100%;
+  padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); border: 1px solid var(--border);
+  animation: modalPop 0.24s cubic-bezier(.2,.8,.2,1) both;
+}
+.alert { padding: 10px 13px; border-radius: 9px; font-size: 13px; margin-bottom: 12px; animation: fadeSlideUp 0.22s ease both; }
+.alert-err { background: var(--rose-soft); color: #991b1b; border: 1px solid #fca5a5; }
+.alert-ok { background: var(--emerald-soft); color: #065f46; border: 1px solid #6ee7b7; }
+.alert-info { background: var(--sky-soft); color: #075985; border: 1px solid #7dd3fc; }
+video#qr-video { width: 100%; max-height: 240px; border-radius: 10px; background: #0f172a; object-fit: cover; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">PV</div>
+        <div>
+          <div class="brand-title">PlateVision</div>
+          <div class="brand-sub">Automated Meal Portion Auditor &amp; QR Distribution</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-firebase-modal" class="pill pill-btn" type="button" title="Configure Firebase RTDB & Auth">
+          <span id="fb-dot" class="dot warn"></span>
+          <span id="fb-status-text">Firebase: Checking...</span>
+        </button>
+        <div id="user-nav" class="hidden" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span id="nav-mode-badge" class="badge badge-amber">Mode</span>
+          <span id="nav-user-name" class="pill">User</span>
+          <button id="btn-logout" class="btn btn-outline btn-sm" type="button">Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== AUTH VIEW ==================== -->
+    <section id="auth-view" class="auth-shell">
+      <div class="card auth-card">
+        <div class="login-anim-wrap">
+          <div class="scanner-emblem" aria-hidden="true">
+            <div class="scanner-ring-outer"></div>
+            <div class="scanner-ring-inner"></div>
+            <div class="scanner-core">
+              PV
+              <div class="scanner-beam"></div>
+            </div>
+          </div>
+          <div class="login-anim-text">
+            <strong>Welcome to PlateVision</strong>
+            <span>Smart QR Meal Pass &amp; AI Thali Portion Auditor · Sign in as <strong>Person</strong> or <strong>Provider</strong></span>
+          </div>
+        </div>
+        <div class="tabs">
+          <button id="auth-tab-login" class="tab-btn active" type="button">Sign In</button>
+          <button id="auth-tab-register" class="tab-btn" type="button">Create Account</button>
+        </div>
+        <div id="auth-alert" class="alert alert-err hidden"></div>
+
+        <form id="login-form">
+          <div class="field">
+            <label for="login-email">Email Address</label>
+            <input id="login-email" type="email" required placeholder="coordinator@feedingindia.org" />
+          </div>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input id="login-password" type="password" required placeholder="Enter your password" />
+          </div>
+          <button class="btn btn-primary" style="width:100%;" type="submit">Sign In to PlateVision</button>
+          <div class="demo-box">
+            <div style="font-size:12px;font-weight:700;color:var(--ink-muted);margin-bottom:8px;">
+              Instant Demo Accounts (for testing both modes)
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="demo-person-btn" class="btn btn-outline btn-sm" type="button">Demo Person (Aarav)</button>
+              <button id="demo-provider-btn" class="btn btn-outline btn-sm" type="button">Demo Provider (Coordinator)</button>
+            </div>
+          </div>
+        </form>
+
+        <form id="register-form" class="hidden">
+          <label style="display:block;font-size:12.5px;font-weight:600;margin-bottom:6px;">Select Application Mode</label>
+          <div class="mode-switch">
+            <button type="button" class="mode-option selected" data-role="person">
+              <strong>1. The Person</strong>
+              <span>Get QR meal pass &amp; daily menu</span>
+            </button>
+            <button type="button" class="mode-option" data-role="provider">
+              <strong>2. The Provider</strong>
+              <span>Scan QRs, CV audit &amp; SLA dashboard</span>
+            </button>
+          </div>
+          <input id="reg-role" type="hidden" value="person" />
+          <div class="field">
+            <label for="reg-name">Full Name</label>
+            <input id="reg-name" type="text" required placeholder="e.g., Priya Sharma" />
+          </div>
+          <div class="field">
+            <label for="reg-email">Email Address</label>
+            <input id="reg-email" type="email" required placeholder="priya@example.org" />
+          </div>
+          <div class="field">
+            <label for="reg-center">Feeding Center / School</label>
+            <select id="reg-center"></select>
+          </div>
+          <div class="field">
+            <label for="reg-password">Password (min 6 characters)</label>
+            <input id="reg-password" type="password" minlength="6" required placeholder="Create a secure password" />
+          </div>
+          <button class="btn btn-primary" style="width:100%;" type="submit">Create Account &amp; Enter</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== MODE 1: PERSON VIEW ==================== -->
+    <section id="person-view" class="hidden">
+      <div id="person-status-banner" class="status-banner eligible">
+        <span id="person-status-text">Checking today's meal eligibility...</span>
+        <button id="btn-refresh-pass" class="btn btn-outline btn-sm" type="button">Refresh Pass</button>
+      </div>
+
+      <div class="card pass-card" style="margin-bottom:20px;">
+        <div class="qr-frame">
+          <canvas id="person-qr-canvas" width="220" height="220"></canvas>
+          <div id="person-qr-code-label" class="mono" style="font-size:13px;font-weight:700;">FI-DEL-1001</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+            <button id="btn-copy-qr" class="btn btn-outline btn-sm" type="button">Copy QR Data</button>
+            <button id="btn-download-qr" class="btn btn-outline btn-sm" type="button">Save PNG</button>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <span class="badge badge-sky">Mode 1 · The Person</span>
+            <span id="person-date-badge" class="badge badge-slate">Today</span>
+          </div>
+          <h2 id="person-name-heading" style="margin:0 0 4px;font-size:24px;">Beneficiary Name</h2>
+          <p id="person-center-line" style="margin:0 0 16px;color:var(--ink-muted);font-size:14px;">Center Details</p>
+          <div class="grid-3" style="margin-bottom:14px;">
+            <div class="kpi-card">
+              <div class="kpi-label">Beneficiary ID</div>
+              <div id="person-bcode" class="kpi-value mono" style="font-size:18px;">—</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Serving Window</div>
+              <div id="person-window" class="kpi-value" style="font-size:18px;">12:00 - 13:30</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Today's Meal Status</div>
+              <div id="person-claim-badge-wrap" style="margin-top:6px;">
+                <span class="badge badge-amber">ELIGIBLE</span>
+              </div>
+            </div>
+          </div>
+          <div style="font-size:12.5px;color:var(--ink-muted);">
+            Show this QR code to the school coordinator before eating. Each person's pass verifies
+            one serving per day so every beneficiary receives their full prescribed meal.
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+            <div>
+              <h3 class="card-title" style="margin:0;">Today's Prescribed Nutrition Chart</h3>
+              <p id="person-menu-subtitle" class="card-sub" style="margin:2px 0 0;">Loading menu...</p>
+            </div>
+            <span id="person-menu-totals" class="badge badge-green">0 kcal</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Food Item</th><th>Group</th><th>Portion</th><th>Calories</th></tr></thead>
+              <tbody id="person-menu-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">My Meal Verification History</h3>
+          <p class="card-sub">QR-verified meals received at your center.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Time</th><th>Verified By</th><th>Status</th></tr></thead>
+              <tbody id="person-history-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:20px;">
+        <div class="card">
+          <h3 class="card-title">Meal Programs &amp; Events</h3>
+          <p class="card-sub">Browse upcoming &amp; active nutrition programs created by providers and register to participate.</p>
+          <div id="person-programs-alert" class="alert alert-ok hidden"></div>
+          <div id="person-programs-list" style="display:grid;gap:12px;"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">My Program Registrations</h3>
+          <p class="card-sub">Programs you have enrolled in along with schedule &amp; duration.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Program</th><th>Duration</th><th>Center</th><th>Registered At</th><th>Status</th></tr></thead>
+              <tbody id="person-prog-regs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODE 2: PROVIDER VIEW ==================== -->
+    <section id="provider-view" class="hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+        <div class="tabs" style="margin-bottom:0;flex-wrap:wrap;">
+          <button class="tab-btn active" data-ptab="qr" type="button">1. QR Distribution</button>
+          <button class="tab-btn" data-ptab="cv" type="button">2. PlateVision CV Auditor</button>
+          <button class="tab-btn" data-ptab="menu" type="button">3. Mon–Sat Menu Plan</button>
+          <button class="tab-btn" data-ptab="analytics" type="button">4. Vendor SLA &amp; Analytics</button>
+          <button class="tab-btn" data-ptab="programs" type="button">5. Programs &amp; Logs</button>
+        </div>
+        <button id="btn-provider-refresh" class="btn btn-outline btn-sm" type="button">Refresh Live Data</button>
+      </div>
+
+      <div id="ptab-qr">
+        <div class="grid-4" style="margin-bottom:18px;">
+          <div class="kpi-card">
+            <div class="kpi-label">Registered Beneficiaries</div>
+            <div id="qr-kpi-total" class="kpi-value">0</div>
+            <div class="kpi-sub">Active Person Accounts</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Meals Served Today</div>
+            <div id="qr-kpi-served" class="kpi-value" style="color:var(--emerald);">0</div>
+            <div class="kpi-sub">QR Verified &amp; Logged</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Yet To Eat (Pending)</div>
+            <div id="qr-kpi-pending" class="kpi-value" style="color:var(--accent);">0</div>
+            <div class="kpi-sub">Ensure nobody is missed</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Distribution Coverage</div>
+            <div id="qr-kpi-pct" class="kpi-value">0%</div>
+            <div class="progress-bar" style="margin-top:6px;"><div id="qr-kpi-bar" class="progress-fill" style="width:0%;"></div></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="card-title">Scan Person QR Pass Before Eating</h3>
+            <p class="card-sub">Use camera QR detection, upload a QR image, or enter a Beneficiary ID / QR payload.</p>
+            <div id="scan-result-box" class="alert hidden"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+              <button id="btn-start-cam-qr" class="btn btn-primary btn-sm" type="button">Start Camera Scanner</button>
+              <button id="btn-stop-cam-qr" class="btn btn-outline btn-sm hidden" type="button">Stop Camera</button>
+              <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                Upload QR Image
+                <input id="qr-image-upload" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+            <video id="qr-video" class="hidden" playsinline muted></video>
+            <div id="cam-qr-hint" style="font-size:12px;color:var(--ink-muted);margin-bottom:12px;"></div>
+            <form id="manual-scan-form">
+              <div class="field">
+                <label for="scan-input">QR Payload JSON or Beneficiary Code (e.g., FI-DEL-1001)</label>
+                <textarea id="scan-input" rows="2" placeholder='Paste QR payload JSON or type FI-DEL-1001'></textarea>
+              </div>
+              <button class="btn btn-emerald" type="submit" style="width:100%;">Verify QR &amp; Mark Meal Served</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <div>
+                <h3 class="card-title" style="margin:0;">Live Distribution Roster</h3>
+                <p class="card-sub" style="margin:2px 0 0;">Track every registered person so all persons receive food.</p>
+              </div>
+              <select id="roster-status-filter" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
+                <option value="ALL">All Persons</option>
+                <option value="PENDING">Pending Only</option>
+                <option value="SERVED">Served Only</option>
+              </select>
+            </div>
+            <div class="table-wrap" style="max-height:380px;overflow-y:auto;">
+              <table>
+                <thead><tr><th>Person</th><th>Code</th><th>Center</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="roster-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="ptab-cv" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="card-title">Thali Photo Capture &amp; Plate Calibration</h3>
+            <p class="card-sub">Snap or upload a serving thali photo (calibrated against 30 cm steel plate geometry).</p>
+            <div class="grid-2" style="gap:10px;">
+              <div class="field"><label for="cv-center">Center</label><select id="cv-center"></select></div>
+              <div class="field"><label for="cv-vendor">Meal Vendor</label><select id="cv-vendor"></select></div>
+              <div class="field">
+                <label for="cv-day">Menu Day (Mon–Sat)</label>
+                <select id="cv-day">
+                  <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
+                  <option>Thursday</option><option>Friday</option><option>Saturday</option>
+                </select>
+              </div>
+              <div class="field"><label for="cv-delay">Delivery Delay (minutes)</label><input id="cv-delay" type="number" min="0" max="180" value="0" /></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+              <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                Upload Thali Photo
+                <input id="cv-file-input" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button class="btn btn-outline btn-sm sample-thali-btn" data-preset="monday_compliant" type="button">Sample: Compliant Mon Thali</button>
+              <button class="btn btn-outline btn-sm sample-thali-btn" data-preset="monday_deviation" type="button">Sample: Under-Portion + Missing Fruit</button>
+              <button class="btn btn-outline btn-sm sample-thali-btn" data-preset="wednesday_khichdi" type="button">Sample: Wed Khichdi Thali</button>
+            </div>
+            <div class="cv-stage" style="margin-bottom:12px;">
+              <canvas id="cv-canvas" width="640" height="480"></canvas>
+            </div>
+            <div class="field">
+              <label for="cv-notes">Coordinator Observation Notes (Optional)</label>
+              <input id="cv-notes" type="text" placeholder="e.g., Batch #2 hot meal serving inspection" />
+            </div>
+            <button id="btn-run-cv" class="btn btn-primary" style="width:100%;" type="button">Analyze Thali Portions &amp; Cross-Check Menu</button>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title">CV Portion &amp; Menu Compliance Report</h3>
+            <p id="cv-engine-meta" class="card-sub">Load or upload a thali photo and click Analyze to run CV detection.</p>
+            <div id="cv-results-empty" class="alert alert-info">Waiting for thali image analysis. Try one of the sample thalis or upload your own tray photo.</div>
+            <div id="cv-results-panel" class="hidden">
+              <div class="grid-3" style="margin-bottom:14px;">
+                <div class="kpi-card">
+                  <div class="kpi-label">Compliance Score</div>
+                  <div id="cv-res-compliance" class="kpi-value">0%</div>
+                  <div id="cv-res-status" class="badge badge-green">COMPLIANT</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-label">Portion Accuracy</div>
+                  <div id="cv-res-portion" class="kpi-value">0%</div>
+                  <div id="cv-res-geom" class="kpi-sub mono">30.0 cm rim</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-label">Menu Match</div>
+                  <div id="cv-res-menu" class="kpi-value">0%</div>
+                  <div class="kpi-sub">Prescribed Items</div>
+                </div>
+              </div>
+              <div id="cv-deviations-box" style="margin-bottom:14px;"></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Prescribed Item</th><th>Target</th><th>Estimated</th><th>Fill %</th><th>Status</th></tr></thead>
+                  <tbody id="cv-crosscheck-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="ptab-menu" class="hidden">
+        <div class="card" style="margin-bottom:18px;">
+          <h3 class="card-title" style="margin:0;">Monday–Saturday Nutrition Chart</h3>
+          <p class="card-sub" style="margin:2px 0 0;">Prescribed food groups and target gram portions used by PlateVision CV cross-checks.</p>
+        </div>
+        <div id="menus-grid" class="grid-2"></div>
+      </div>
+
+      <div id="ptab-analytics" class="hidden">
+        <div class="grid-4" style="margin-bottom:18px;">
+          <div class="kpi-card"><div class="kpi-label">Avg Compliance Score</div><div id="an-kpi-comp" class="kpi-value">0%</div><div class="kpi-sub">Across all audited trays</div></div>
+          <div class="kpi-card"><div class="kpi-label">Avg Portion Accuracy</div><div id="an-kpi-port" class="kpi-value">0%</div><div class="kpi-sub">Steel plate calibrated</div></div>
+          <div class="kpi-card"><div class="kpi-label">Total Plate Audits</div><div id="an-kpi-audits" class="kpi-value">0</div><div class="kpi-sub">CV inspections logged</div></div>
+          <div class="kpi-card"><div class="kpi-label">Flagged Anomalies</div><div id="an-kpi-flags" class="kpi-value" style="color:var(--rose);">0</div><div class="kpi-sub">Deviations / Missing items</div></div>
+        </div>
+        <div class="card" style="margin-bottom:18px;">
+          <h3 class="card-title">Vendor SLA Performance Comparison</h3>
+          <p class="card-sub">Automated scoring combining delivery timeliness, CV portion compliance, and menu adherence.</p>
+          <canvas id="vendor-sla-chart" style="width:100%;"></canvas>
+        </div>
+        <div class="card" style="margin-bottom:18px;">
+          <h3 class="card-title">Vendor SLA Scorecard</h3>
+          <p class="card-sub">District-wide vendor reliability and recurring quality anomalies.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Vendor</th><th>District</th><th>Audits</th><th>Timeliness</th><th>Portion Compliance</th><th>Menu Adherence</th><th>Avg Delay</th><th>Top Anomaly</th><th>SLA Score</th></tr></thead>
+              <tbody id="vendor-sla-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3 class="card-title">Recent PlateVision CV Audit Log</h3>
+          <p class="card-sub">Every thali inspection synced to database.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Center</th><th>Vendor</th><th>Day</th><th>Compliance</th><th>Delay</th><th>Status</th><th>Deviations</th></tr></thead>
+              <tbody id="recent-audits-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: PROGRAMS & REGISTRATION LOGS -->
+      <div id="ptab-programs" class="hidden">
+        <div class="grid-2" style="margin-bottom:18px;">
+          <div class="card">
+            <h3 class="card-title">Create a Meal Program / Event</h3>
+            <p class="card-sub">Schedule a feeding drive with duration, capacity, and serving window for persons to register.</p>
+            <div id="prog-create-alert" class="alert alert-ok hidden"></div>
+            <form id="create-program-form">
+              <div class="field">
+                <label for="prog-title">Program / Event Name</label>
+                <input id="prog-title" type="text" required placeholder="e.g., Winter Mid-Day Nutrition Drive" />
+              </div>
+              <div class="grid-2" style="gap:10px;">
+                <div class="field">
+                  <label for="prog-center">Center / Venue</label>
+                  <select id="prog-center"></select>
+                </div>
+                <div class="field">
+                  <label for="prog-window">Daily Meal Window</label>
+                  <input id="prog-window" type="text" required value="12:00 - 13:30" />
+                </div>
+                <div class="field">
+                  <label for="prog-start">Start Date</label>
+                  <input id="prog-start" type="date" required />
+                </div>
+                <div class="field">
+                  <label for="prog-end">End Date</label>
+                  <input id="prog-end" type="date" required />
+                </div>
+                <div class="field">
+                  <label for="prog-capacity">Max Capacity (Persons)</label>
+                  <input id="prog-capacity" type="number" min="5" max="5000" value="150" required />
+                </div>
+                <div class="field">
+                  <label>Calculated Duration</label>
+                  <div id="prog-duration-preview" class="pill" style="margin-top:4px;">14 days</div>
+                </div>
+              </div>
+              <div class="field">
+                <label for="prog-desc">Program Nutrition Focus / Details</label>
+                <textarea id="prog-desc" rows="2" placeholder="e.g., Hot fortified dal-rice thali + seasonal fruit for all registered students."></textarea>
+              </div>
+              <button class="btn btn-primary" type="submit" style="width:100%;">Create &amp; Publish Program</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title">Active &amp; Scheduled Programs</h3>
+            <p class="card-sub">Manage program duration, capacity, and status.</p>
+            <div id="provider-programs-list" style="display:grid;gap:12px;max-height:470px;overflow-y:auto;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+            <div>
+              <h3 class="card-title" style="margin:0;">Program Registration Logs</h3>
+              <p class="card-sub" style="margin:2px 0 0;">Real-time enrollment log of every person registered for your programs.</p>
+            </div>
+            <select id="prog-log-filter" style="padding:7px 11px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
+              <option value="ALL">All Programs</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Registered At</th>
+                  <th>Program</th>
+                  <th>Person Name</th>
+                  <th>Beneficiary ID</th>
+                  <th>Center</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="prog-logs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== FIREBASE MODAL ==================== -->
+  <div id="firebase-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;font-size:18px;">Firebase Realtime Database &amp; Auth</h3>
+        <button id="btn-close-fb-modal" class="btn btn-outline btn-sm" type="button">Close</button>
+      </div>
+      <p style="font-size:13px;color:var(--ink-muted);margin-top:0;">
+        Connected RTDB URL: <code class="mono">https://feedind1-default-rtdb.firebaseio.com/</code>
+      </p>
+      <div id="fb-modal-status" class="alert alert-info">Checking Firebase status...</div>
+      <form id="fb-config-form">
+        <div class="field">
+          <label for="fb-api-key">Firebase Web API Key (from Project Settings &rarr; General)</label>
+          <input id="fb-api-key" type="text" placeholder="AIzaSy... (optional if RTDB test rules are enabled)" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" type="submit">Save API Key &amp; Test</button>
+          <button id="btn-fb-sync-now" class="btn btn-emerald btn-sm" type="button">Sync Full Data to Firebase RTDB</button>
+          <button id="btn-reset-demo-db" class="btn btn-outline btn-sm" type="button">Reset Local Demo Data</button>
+        </div>
+      </form>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:12px;color:var(--ink-muted);">
+        <strong>Note on RTDB Rules:</strong> If Firebase returns <code>401 Permission denied</code>, enter your Firebase Web API Key above and sign in, or set Firebase Realtime Database Rules:
+        <pre class="mono" style="background:#f3f2ec;padding:8px;border-radius:8px;overflow:auto;margin:6px 0 0;">{ "rules": { ".read": "auth != null", ".write": "auth != null" } }</pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  // ============================================================================
+  // 1. SELF-CONTAINED QR CODE GENERATOR (OFFLINE CANVAS)
+  // ============================================================================
+  (function (global) {
+    'use strict';
+    const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+    let x = 1;
+    for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; }
+    for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+    const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+    function rsGeneratorPoly(ecLen) {
+      let poly = [1];
+      for (let i = 0; i < ecLen; i++) {
+        const next = new Array(poly.length + 1).fill(0), factor = EXP[i];
+        for (let j = 0; j < poly.length; j++) { next[j] ^= poly[j]; next[j + 1] ^= gfMul(poly[j], factor); }
+        poly = next;
+      }
+      return poly;
+    }
+    function rsEncode(data, ecLen) {
+      const gen = rsGeneratorPoly(ecLen), res = new Uint8Array(data.length + ecLen);
+      res.set(data, 0);
+      for (let i = 0; i < data.length; i++) {
+        const coef = res[i];
+        if (coef !== 0) for (let j = 0; j < gen.length; j++) res[i + j] ^= gfMul(gen[j], coef);
+      }
+      return res.slice(data.length);
+    }
+    const VERSION_SPECS_L = [null,[26,7,1],[44,10,1],[70,15,1],[100,20,1],[134,26,1],[172,18,2],[196,20,2],[242,24,2],[292,30,2],[346,18,4]];
+    const ALIGN_POS = [null,[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50]];
+    function pickVersion(byteLen) {
+      for (let v = 1; v < VERSION_SPECS_L.length; v++) {
+        const [totalCw, ecPerBlk, blocks] = VERSION_SPECS_L[v], dataCw = totalCw - ecPerBlk * blocks;
+        if ((v <= 9 ? 12 : 20) + byteLen * 8 <= dataCw * 8) return v;
+      }
+      return 10;
+    }
+    function buildCodewords(text) {
+      const bytes = new TextEncoder().encode(text), v = pickVersion(bytes.length);
+      const [totalCw, ecPerBlk, blocks] = VERSION_SPECS_L[v], dataCw = totalCw - ecPerBlk * blocks;
+      const bits = [], pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+      pushBits(0b0100, 4); pushBits(bytes.length, v <= 9 ? 8 : 16);
+      for (const b of bytes) pushBits(b, 8);
+      pushBits(0, Math.min(4, dataCw * 8 - bits.length));
+      while (bits.length % 8 !== 0) bits.push(0);
+      const dataBytes = [];
+      for (let i = 0; i < bits.length; i += 8) { let b = 0; for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j]; dataBytes.push(b); }
+      const pads = [0xec, 0x11]; let pi = 0;
+      while (dataBytes.length < dataCw) dataBytes.push(pads[(pi++) % 2]);
+      const baseSize = Math.floor(dataCw / blocks), extra = dataCw % blocks, dataBlocks = [], ecBlocks = [];
+      let offset = 0;
+      for (let b = 0; b < blocks; b++) {
+        const sz = baseSize + (b >= blocks - extra ? 1 : 0), sl = new Uint8Array(dataBytes.slice(offset, offset + sz));
+        offset += sz; dataBlocks.push(sl); ecBlocks.push(rsEncode(sl, ecPerBlk));
+      }
+      const finalCw = [], maxDataLen = baseSize + (extra > 0 ? 1 : 0);
+      for (let i = 0; i < maxDataLen; i++) for (let b = 0; b < blocks; b++) if (i < dataBlocks[b].length) finalCw.push(dataBlocks[b][i]);
+      for (let i = 0; i < ecPerBlk; i++) for (let b = 0; b < blocks; b++) finalCw.push(ecBlocks[b][i]);
+      return { version: v, codewords: finalCw };
+    }
+    function makeMatrix(version, codewords) {
+      const size = version * 4 + 17;
+      const mat = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+      const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+      const setMod = (r, c, val, fn = true) => { if (r >= 0 && c >= 0 && r < size && c < size) { mat[r][c] = val ? 1 : 0; if (fn) isFunc[r][c] = 1; } };
+      const drawFinder = (r0, c0) => {
+        for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++) {
+          const r = r0 + dr, c = c0 + dc;
+          if (r < 0 || c < 0 || r >= size || c >= size) continue;
+          setMod(r, c, dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6 && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)), true);
+        }
+      };
+      drawFinder(0, 0); drawFinder(0, size - 7); drawFinder(size - 7, 0);
+      for (let i = 8; i < size - 8; i++) { setMod(6, i, i % 2 === 0, true); setMod(i, 6, i % 2 === 0, true); }
+      for (const r of ALIGN_POS[version]) for (const c of ALIGN_POS[version]) {
+        if (isFunc[r][c]) continue;
+        for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) setMod(r + dr, c + dc, Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0), true);
+      }
+      setMod(size - 8, 8, 1, true);
+      for (let i = 0; i < 9; i++) if (i !== 6) { isFunc[8][i] = 1; isFunc[i][8] = 1; }
+      for (let i = 0; i < 8; i++) { isFunc[8][size - 1 - i] = 1; isFunc[size - 1 - i][8] = 1; }
+      if (version >= 7) {
+        for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { isFunc[i][size - 11 + j] = 1; isFunc[size - 11 + j][i] = 1; }
+        let vBits = version << 12, rem = vBits;
+        for (let i = 17; i >= 12; i--) if ((rem >> i) & 1) rem ^= 0x1f25 << (i - 12);
+        const fullV = vBits | rem;
+        for (let i = 0; i < 18; i++) { const bit = (fullV >> i) & 1, a = Math.floor(i / 3), b = i % 3; setMod(a, size - 11 + b, bit, true); setMod(size - 11 + b, a, bit, true); }
+      }
+      const allBits = [];
+      for (const cw of codewords) for (let i = 7; i >= 0; i--) allBits.push((cw >> i) & 1);
+      let bitIdx = 0, up = true;
+      for (let col = size - 1; col > 0; col -= 2) {
+        if (col === 6) col--;
+        for (let step = 0; step < size; step++) {
+          const r = up ? size - 1 - step : step;
+          for (let dc = 0; dc < 2; dc++) {
+            const c = col - dc;
+            if (isFunc[r][c]) continue;
+            const rawBit = bitIdx < allBits.length ? allBits[bitIdx++] : 0;
+            mat[r][c] = ((r + c) % 2 === 0) ? (rawBit ^ 1) : rawBit;
+          }
+        }
+        up = !up;
+      }
+      const fmt = 0x77c4;
+      for (let i = 0; i < 15; i++) {
+        const bit = (fmt >> i) & 1;
+        if (i < 6) setMod(8, i, bit, true); else if (i < 8) setMod(8, i + 1, bit, true); else setMod(8, size - 15 + i, bit, true);
+        if (i < 8) setMod(size - 1 - i, 8, bit, true); else if (i < 9) setMod(15 - i, 8, bit, true); else setMod(14 - i, 8, bit, true);
+      }
+      return mat;
+    }
+    global.PlateQR = {
+      renderQRToCanvas(canvas, text, pxSize) {
+        const { version, codewords } = buildCodewords(text), mat = makeMatrix(version, codewords), n = mat.length, quiet = 4, total = n + quiet * 2;
+        const scale = Math.max(2, Math.floor((pxSize || 240) / total)), dim = total * scale;
+        canvas.width = dim; canvas.height = dim;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, dim, dim);
+        ctx.fillStyle = '#111827';
+        for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (mat[r][c] === 1) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+      },
+    };
+  })(window);
+
+  // ============================================================================
+  // 2. PROCEDURAL THALI PHOTO GENERATOR (FOR DEMO & CALIBRATION TESTING)
+  // ============================================================================
+  (function (global) {
+    'use strict';
+    function drawSpeckledBlob(ctx, cx, cy, rx, ry, baseRgb, speckRgb, count) {
+      ctx.save(); ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = `rgb(${baseRgb[0]},${baseRgb[1]},${baseRgb[2]})`; ctx.fill(); ctx.clip();
+      let seed = Math.floor(cx * 17 + cy * 31);
+      const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+      for (let i = 0; i < count; i++) {
+        ctx.fillStyle = `rgba(${speckRgb[0]},${speckRgb[1]},${speckRgb[2]},${0.35 + rand() * 0.45})`;
+        ctx.beginPath(); ctx.arc(cx + (rand() * 2 - 1) * rx, cy + (rand() * 2 - 1) * ry, 1.2 + rand() * 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    function drawSteelThaliBase(ctx, w, h) {
+      ctx.fillStyle = '#3b2b20'; ctx.fillRect(0, 0, w, h);
+      const cx = w * 0.5, cy = h * 0.5, rad = Math.min(w, h) * 0.43;
+      const grad = ctx.createRadialGradient(cx - 24, cy - 24, rad * 0.2, cx, cy, rad);
+      grad.addColorStop(0, '#bfc6ce'); grad.addColorStop(0.86, '#9aa3ad'); grad.addColorStop(0.95, '#d5dbe2'); grad.addColorStop(1, '#6f7782');
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fillStyle = grad; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = '#606872'; ctx.stroke();
+      ctx.strokeStyle = 'rgba(85, 92, 102, 0.55)'; ctx.lineWidth = 2.5;
+      [[cx - rad * 0.42, cy - rad * 0.34, rad * 0.24], [cx + rad * 0.02, cy - rad * 0.40, rad * 0.22], [cx + rad * 0.44, cy - rad * 0.30, rad * 0.22]].forEach(([x, y, r]) => {
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+      });
+      return { cx, cy, rad };
+    }
+    global.PlateSamples = {
+      generateSampleThali(preset, canvas) {
+        const w = 640, h = 480; canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d'), { cx, cy, rad } = drawSteelThaliBase(ctx, w, h);
+        if (preset === 'monday_compliant') {
+          drawSpeckledBlob(ctx, cx - rad * 0.42, cy - rad * 0.34, rad * 0.22, rad * 0.21, [232, 168, 22], [180, 72, 14], 140);
+          drawSpeckledBlob(ctx, cx + rad * 0.02, cy - rad * 0.40, rad * 0.20, rad * 0.19, [58, 134, 48], [160, 118, 36], 160);
+          ctx.save(); ctx.translate(cx + rad * 0.43, cy - rad * 0.28); ctx.rotate(-0.45);
+          drawSpeckledBlob(ctx, 0, 0, rad * 0.22, rad * 0.09, [246, 214, 34], [210, 175, 20], 40); ctx.restore();
+          drawSpeckledBlob(ctx, cx - rad * 0.06, cy + rad * 0.30, rad * 0.34, rad * 0.23, [244, 245, 240], [180, 155, 110], 110);
+        } else if (preset === 'monday_deviation') {
+          drawSpeckledBlob(ctx, cx - rad * 0.42, cy - rad * 0.34, rad * 0.11, rad * 0.10, [232, 168, 22], [180, 72, 14], 60);
+          drawSpeckledBlob(ctx, cx + rad * 0.02, cy - rad * 0.40, rad * 0.13, rad * 0.12, [58, 134, 48], [160, 118, 36], 80);
+          drawSpeckledBlob(ctx, cx - rad * 0.06, cy + rad * 0.30, rad * 0.26, rad * 0.18, [244, 245, 240], [190, 170, 130], 70);
+        } else if (preset === 'wednesday_khichdi') {
+          drawSpeckledBlob(ctx, cx - rad * 0.42, cy - rad * 0.34, rad * 0.20, rad * 0.19, [42, 128, 48], [220, 220, 200], 120);
+          drawSpeckledBlob(ctx, cx + rad * 0.02, cy - rad * 0.40, rad * 0.18, rad * 0.17, [238, 240, 242], [190, 120, 60], 60);
+          ctx.save(); ctx.translate(cx + rad * 0.43, cy - rad * 0.28); ctx.rotate(-0.4);
+          drawSpeckledBlob(ctx, 0, 0, rad * 0.21, rad * 0.085, [248, 215, 36], [205, 172, 18], 35); ctx.restore();
+          drawSpeckledBlob(ctx, cx - rad * 0.04, cy + rad * 0.30, rad * 0.36, rad * 0.24, [224, 174, 46], [62, 132, 46], 180);
+        }
+      },
+    };
+  })(window);
+
+  // ============================================================================
+  // 3. VENDOR SLA CANVAS CHARTS
+  // ============================================================================
+  (function (global) {
+    'use strict';
+    global.PlateCharts = {
+      drawVendorSlaChart(canvas, vendors) {
+        if (!canvas || !vendors || !vendors.length) return;
+        const dpr = window.devicePixelRatio || 1, rect = canvas.getBoundingClientRect();
+        const w = Math.max(460, rect.width || 620), h = 250;
+        canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + 'px';
+        const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, w, h);
+        const padL = 44, padR = 16, padT = 28, padB = 46, plotW = w - padL - padR, plotH = h - padT - padB;
+        ctx.strokeStyle = '#ece9df'; ctx.lineWidth = 1; ctx.font = '11px "Plus Jakarta Sans", sans-serif'; ctx.fillStyle = '#6b7280';
+        for (let pct = 0; pct <= 100; pct += 25) {
+          const y = padT + plotH - (pct / 100) * plotH;
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke(); ctx.fillText(pct + '%', 8, y + 4);
+        }
+        const groupW = plotW / vendors.length, barW = Math.min(20, (groupW - 22) / 3), colors = ['#0284c7', '#059669', '#d97706'];
+        vendors.forEach((v, idx) => {
+          const gx = padL + idx * groupW + (groupW - barW * 3 - 8) / 2;
+          [v.timeliness_score, v.portion_compliance, v.sla_score].forEach((val, bi) => {
+            const bh = Math.max(2, (val / 100) * plotH), bx = gx + bi * (barW + 4), by = padT + plotH - bh;
+            ctx.fillStyle = colors[bi]; ctx.beginPath(); ctx.roundRect(bx, by, barW, bh, [4, 4, 0, 0]); ctx.fill();
+          });
+          const tx = padL + idx * groupW + groupW / 2;
+          ctx.textAlign = 'center'; ctx.fillStyle = '#1f2937'; ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(v.name.split(' ').slice(0, 2).join(' '), tx, h - 22);
+          ctx.fillStyle = '#6b7280'; ctx.font = '10.5px "JetBrains Mono", monospace';
+          ctx.fillText(`SLA ${v.sla_score}% (${v.grade})`, tx, h - 7); ctx.textAlign = 'left';
+        });
+        let lx = padL;
+        ['Timeliness', 'Portion Compliance', 'Composite SLA'].forEach((lbl, i) => {
+          ctx.fillStyle = colors[i]; ctx.fillRect(lx, 7, 10, 10);
+          ctx.fillStyle = '#374151'; ctx.font = '600 11px "Plus Jakarta Sans", sans-serif'; ctx.fillText(lbl, lx + 14, 16);
+          lx += ctx.measureText(lbl).width + 32;
+        });
+      },
+    };
+  })(window);
+
+  // ============================================================================
+  // 4. IN-BROWSER PLATEVISION CV ENGINE (30cm STEEL THALI GEOMETRY + HSV)
+  // ============================================================================
+  (function (global) {
+    'use strict';
+    const STANDARD_PLATE_DIAMETER_CM = 30.0;
+    const STANDARD_PLATE_AREA_CM2 = Math.PI * 15 * 15;
+    const FOOD_DENSITY = {
+      dal: 4.35, kadhi: 4.25, rajma: 4.50, khichdi: 4.60,
+      rice: 3.60, roti: 1.35, sabzi: 4.10, banana: 7.80, fruit: 5.40, curd: 3.10,
+    };
+    const FOOD_COLORS = {
+      dal: '#f59e0b', kadhi: '#eab308', rajma: '#dc2626', khichdi: '#d97706',
+      rice: '#38bdf8', roti: '#c27803', sabzi: '#16a34a', banana: '#facc15', fruit: '#ef4444', curd: '#818cf8',
+    };
+
+    function rgbToHsv(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+      let h = 0;
+      if (d !== 0) {
+        if (mx === r) h = ((g - b) / d) % 6;
+        else if (mx === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h *= 60;
+        if (h < 0) h += 360;
+      }
+      const s = mx === 0 ? 0 : d / mx;
+      return [h, s, mx];
+    }
+
+    function classifyPixel(h, s, v, expectedSet) {
+      if (v < 0.14) return null;
+      if (s <= 0.17) {
+        if (v >= 0.77) {
+          if (expectedSet.has('rice')) return 'rice';
+          if (expectedSet.has('curd')) return 'curd';
+          return 'rice';
+        }
+        if (v >= 0.69 && expectedSet.has('curd') && !expectedSet.has('rice')) return 'curd';
+        return null;
+      }
+      if (h >= 66 && h <= 165 && s >= 0.20 && v >= 0.16) return 'sabzi';
+      if ((h <= 20 || h >= 338) && s >= 0.34 && v >= 0.18) {
+        if (expectedSet.has('rajma')) return 'rajma';
+        if (expectedSet.has('fruit') && v >= 0.48) return 'fruit';
+        return expectedSet.has('sabzi') ? 'sabzi' : 'rajma';
+      }
+      if (h >= 36 && h <= 65 && s >= 0.32 && v >= 0.44) {
+        if (h >= 49 && s >= 0.52 && v >= 0.72 && expectedSet.has('banana')) return 'banana';
+        if (expectedSet.has('khichdi')) return 'khichdi';
+        if (expectedSet.has('kadhi')) return 'kadhi';
+        if (expectedSet.has('dal')) return 'dal';
+        return expectedSet.has('banana') ? 'banana' : 'dal';
+      }
+      if (h > 20 && h < 36 && s >= 0.22 && v >= 0.28) {
+        if (s <= 0.45 && v >= 0.50 && expectedSet.has('roti')) return 'roti';
+        if (expectedSet.has('sabzi')) return 'sabzi';
+        if (expectedSet.has('dal') && v >= 0.52) return 'dal';
+        return expectedSet.has('roti') ? 'roti' : 'sabzi';
+      }
+      return null;
+    }
+
+    function detectPlateCircle(rgba, w, h) {
+      let minX = w, maxX = 0, minY = h, maxY = 0, count = 0;
+      for (let y = 2; y < h - 2; y += 2) {
+        for (let x = 2; x < w - 2; x += 2) {
+          const i = (y * w + x) * 4;
+          const r = rgba[i] / 255, g = rgba[i + 1] / 255, b = rgba[i + 2] / 255;
+          const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx === 0 ? 0 : (mx - mn) / mx;
+          if ((sat < 0.22 && mx >= 0.42 && mx <= 0.96) || (sat >= 0.28 && mx >= 0.25)) {
+            const li = (y * w + (x - 2)) * 4, ri = (y * w + (x + 2)) * 4;
+            const grad = Math.abs(rgba[ri] - rgba[li]) + Math.abs(rgba[ri + 1] - rgba[li + 1]);
+            if (grad > 14 || sat >= 0.28) {
+              if (x < minX) minX = x; if (x > maxX) maxX = x;
+              if (y < minY) minY = y; if (y > maxY) maxY = y;
+              count++;
+            }
+          }
+        }
+      }
+      if (count < 25) return { cx: w * 0.5, cy: h * 0.5, rad: Math.min(w, h) * 0.42 };
+      const rad = Math.min(Math.min(w, h) * 0.48, Math.max(Math.min(w, h) * 0.26, Math.min(maxX - minX, maxY - minY) * 0.52));
+      return { cx: (minX + maxX) * 0.5, cy: (minY + maxY) * 0.5, rad };
+    }
+
+    function analyzeCanvas(sourceCanvas, menuItems, deliveryDelayMin) {
+      const w = 160, h = 120;
+      const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
+      tmp.getContext('2d').drawImage(sourceCanvas, 0, 0, w, h);
+      const rgba = tmp.getContext('2d').getImageData(0, 0, w, h).data;
+
+      const expectedSet = new Set(menuItems.map((m) => m.key));
+      const { cx, cy, rad } = detectPlateCircle(rgba, w, h);
+      const plateAreaPx = Math.PI * rad * rad;
+      const pxPerCm = (2 * rad) / STANDARD_PLATE_DIAMETER_CM;
+      const px2PerCm2 = Math.max(1, pxPerCm * pxPerCm);
+      const innerR2 = (rad * 0.91) * (rad * 0.91);
+
+      const labels = new Array(w * h).fill(null);
+      for (let y = 0; y < h; y++) {
+        const dy2 = (y - cy) * (y - cy);
+        for (let x = 0; x < w; x++) {
+          if ((x - cx) * (x - cx) + dy2 > innerR2) continue;
+          const idx = (y * w + x) * 4;
+          const [hh, ss, vv] = rgbToHsv(rgba[idx], rgba[idx + 1], rgba[idx + 2]);
+          labels[y * w + x] = classifyPixel(hh, ss, vv, expectedSet);
+        }
+      }
+
+      const visited = new Uint8Array(w * h);
+      const minPixels = Math.max(18, Math.floor(plateAreaPx * 0.008));
+      const grouped = {};
+      for (let i = 0; i < w * h; i++) {
+        const lbl = labels[i];
+        if (!lbl || visited[i]) continue;
+        const queue = [i]; visited[i] = 1;
+        let head = 0, count = 0, minX = w, minY = h, maxX = 0, maxY = 0;
+        while (head < queue.length) {
+          const idx = queue[head++];
+          const y = Math.floor(idx / w), x = idx % w;
+          count++;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          const nbs = [x > 0 ? idx - 1 : -1, x + 1 < w ? idx + 1 : -1, y > 0 ? idx - w : -1, y + 1 < h ? idx + w : -1];
+          for (const ni of nbs) {
+            if (ni >= 0 && !visited[ni] && labels[ni] === lbl) { visited[ni] = 1; queue.push(ni); }
+          }
+        }
+        if (count >= minPixels) {
+          if (!grouped[lbl]) grouped[lbl] = { key: lbl, pixels: count, minX, minY, maxX, maxY };
+          else {
+            const g = grouped[lbl]; g.pixels += count;
+            g.minX = Math.min(g.minX, minX); g.minY = Math.min(g.minY, minY);
+            g.maxX = Math.max(g.maxX, maxX); g.maxY = Math.max(g.maxY, maxY);
+          }
+        }
+      }
+
+      const detectedMap = {}, detectedItems = [];
+      Object.values(grouped).forEach((b) => {
+        const areaCm2 = b.pixels / px2PerCm2;
+        const estGrams = Math.round(areaCm2 * (FOOD_DENSITY[b.key] || 1.5) * 10) / 10;
+        const rec = {
+          key: b.key,
+          label: (menuItems.find((m) => m.key === b.key) || {}).name || b.key,
+          pixel_area: b.pixels,
+          area_cm2: Math.round(areaCm2 * 10) / 10,
+          estimated_grams: estGrams,
+          color: FOOD_COLORS[b.key] || '#22c55e',
+          bbox: { x: b.minX / w, y: b.minY / h, w: (b.maxX - b.minX + 1) / w, h: (b.maxY - b.minY + 1) / h },
+        };
+        detectedMap[b.key] = rec; detectedItems.push(rec);
+      });
+
+      const crossCheck = [], deviations = [], ratios = [];
+      let matched = 0;
+      menuItems.forEach((m) => {
+        const det = detectedMap[m.key];
+        if (!det) {
+          crossCheck.push({ key: m.key, name: m.name, category: m.category, target_grams: m.target_grams, detected_grams: 0, fill_pct: 0, status: 'MISSING' });
+          deviations.push({ item: m.name, key: m.key, type: 'MISSING_ITEM', severity: 'critical', issue: `Prescribed ${m.category} item (${m.name}) not detected on tray.` });
+          ratios.push(0);
+        } else {
+          matched++;
+          const fillPct = m.target_grams > 0 ? Math.round((det.estimated_grams / m.target_grams) * 1000) / 10 : 100;
+          ratios.push(m.target_grams > 0 ? Math.min(1, det.estimated_grams / m.target_grams) : 1);
+          let st = 'OK';
+          if (det.estimated_grams < m.min_grams * 0.85) {
+            st = 'UNDER_PORTION';
+            deviations.push({ item: m.name, key: m.key, type: 'UNDER_PORTION', severity: 'critical', issue: `Severely under-portioned: ${det.estimated_grams}g vs ${m.target_grams}g target (-${(100 - fillPct).toFixed(1)}%).` });
+          } else if (det.estimated_grams < m.min_grams) {
+            st = 'SLIGHT_UNDER';
+            deviations.push({ item: m.name, key: m.key, type: 'SLIGHT_UNDER', severity: 'warning', issue: `Below minimum portion: ${det.estimated_grams}g vs ${m.min_grams}g min (-${(100 - fillPct).toFixed(1)}%).` });
+          }
+          crossCheck.push({ key: m.key, name: m.name, category: m.category, target_grams: m.target_grams, detected_grams: det.estimated_grams, fill_pct: fillPct, status: st });
+        }
+      });
+
+      if (deliveryDelayMin > 15) {
+        deviations.push({ item: 'Delivery SLA Window', key: 'timeliness', type: 'TIMELINESS_BREACH', severity: deliveryDelayMin <= 25 ? 'warning' : 'critical', issue: `Meal arrived ${deliveryDelayMin} min late past scheduled serving window.` });
+      }
+
+      const totalExp = Math.max(1, menuItems.length);
+      const menuMatchScore = Math.round((matched / totalExp) * 1000) / 10;
+      const portionScore = Math.round((ratios.reduce((a, b) => a + b, 0) / totalExp) * 1000) / 10;
+      const delayPen = Math.min(15, Math.max(0, deliveryDelayMin - 5) * 0.5);
+      const complianceScore = Math.round(Math.max(0, 0.45 * menuMatchScore + 0.55 * portionScore - delayPen) * 10) / 10;
+      const status = (complianceScore >= 85 && !deviations.some((d) => d.severity === 'critical')) ? 'COMPLIANT' : (complianceScore >= 68 ? 'DEVIATION' : 'CRITICAL');
+
+      return {
+        engine: 'PlateVision-WebCV (30cm Hough+HSV)',
+        status, compliance_score: complianceScore, portion_score: portionScore, menu_match_score: menuMatchScore,
+        plate_geometry: { cx_norm: cx / w, cy_norm: cy / h, radius_norm: rad / Math.min(w, h), px_per_cm: Math.round(pxPerCm * 100) / 100, diameter_cm: STANDARD_PLATE_DIAMETER_CM, standard_area_cm2: Math.round(STANDARD_PLATE_AREA_CM2 * 10) / 10 },
+        detected_items: detectedItems, cross_check: crossCheck, deviations,
+      };
+    }
+
+    global.PlateVisionCV = { analyzeCanvas };
+  })(window);
+
+  // ============================================================================
+  // 5. FIREBASE RTDB & AUTH STORE + LOCAL STORAGE DATABASE
+  // ============================================================================
+  (function () {
+    'use strict';
+    const FB_RTDB_URL = 'https://feedind1-default-rtdb.firebaseio.com';
+    const STORE_KEY = 'platevision_webapp_db_v1';
+    const SESSION_KEY = 'platevision_webapp_session_v1';
+    const FB_KEY_STORAGE = 'platevision_fb_web_api_key';
+
+    const todayIso = () => new Date().toISOString().slice(0, 10);
+    const todayDayName = () => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Monday'][((new Date().getDay() + 6) % 7)];
+    const nowTimeIso = () => new Date().toISOString().slice(0, 19);
+    const escapeHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    async function sha256Hex(str) {
+      if (window.crypto?.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return (h >>> 0).toString(16).padStart(8, '0');
+    }
+
+    function createSeedDb() {
+      const t = todayIso();
+      const dMinus = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+      return {
+        centers: [
+          { id: 'CTR-01', name: 'Govt. Sr. Sec. School, Rohini Sec-7', district: 'North Delhi', coordinator_name: 'Sunita Verma', meal_window_start: '12:00', meal_window_end: '13:30' },
+          { id: 'CTR-02', name: 'Vidya Mandir Primary Center', district: 'Gurugram East', coordinator_name: 'Rajesh Yadav', meal_window_start: '12:15', meal_window_end: '13:45' },
+          { id: 'CTR-03', name: 'Sarvodaya Bal Vidyalaya', district: 'Noida Sec-18', coordinator_name: 'Kavita Sharma', meal_window_start: '12:00', meal_window_end: '13:30' },
+          { id: 'CTR-04', name: 'Janaki Devi Learning Center', district: 'Faridabad Central', coordinator_name: 'Manoj Tiwari', meal_window_start: '12:30', meal_window_end: '14:00' },
+        ],
+        vendors: [
+          { id: 'VND-01', name: 'Akshaya Kitchens North', district: 'North Delhi', contact: '+91-98110-44210', contract_tier: 'Tier-1' },
+          { id: 'VND-02', name: 'Annapurna Community Meals', district: 'Gurugram East', contact: '+91-98112-89032', contract_tier: 'Tier-1' },
+          { id: 'VND-03', name: 'Seva Rasoi Cooperative', district: 'Noida Sec-18', contact: '+91-98710-33194', contract_tier: 'Tier-2' },
+          { id: 'VND-04', name: 'Poshan Mitra Caterers', district: 'Faridabad Central', contact: '+91-99104-77521', contract_tier: 'Tier-2' },
+        ],
+        menu_plans: [
+          { day_of_week: 'Monday', total_kcal: 675, total_protein_g: 20.8, items: [
+            { key: 'dal', name: 'Dal Tadka (Yellow Lentils)', category: 'Pulses', target_grams: 150, min_grams: 125, kcal: 185, protein_g: 11.0 },
+            { key: 'rice', name: 'Steamed Jeera Rice', category: 'Grains', target_grams: 200, min_grams: 170, kcal: 260, protein_g: 5.2 },
+            { key: 'sabzi', name: 'Aloo Gobhi Sabzi', category: 'Vegetables', target_grams: 120, min_grams: 95, kcal: 135, protein_g: 3.4 },
+            { key: 'banana', name: 'Ripe Banana (1 pc)', category: 'Fruits', target_grams: 100, min_grams: 80, kcal: 95, protein_g: 1.2 },
+          ]},
+          { day_of_week: 'Tuesday', total_kcal: 690, total_protein_g: 26.5, items: [
+            { key: 'rajma', name: 'Rajma Masala (Kidney Beans)', category: 'Pulses', target_grams: 160, min_grams: 135, kcal: 210, protein_g: 12.5 },
+            { key: 'rice', name: 'Steamed Basmati Rice', category: 'Grains', target_grams: 180, min_grams: 150, kcal: 235, protein_g: 4.8 },
+            { key: 'roti', name: 'Whole Wheat Roti (2 pcs)', category: 'Grains', target_grams: 80, min_grams: 65, kcal: 190, protein_g: 6.0 },
+            { key: 'curd', name: 'Fresh Plain Curd', category: 'Dairy', target_grams: 80, min_grams: 65, kcal: 55, protein_g: 3.2 },
+          ]},
+          { day_of_week: 'Wednesday', total_kcal: 665, total_protein_g: 25.7, items: [
+            { key: 'khichdi', name: 'Moong Dal Vegetable Khichdi', category: 'Pulses & Grains', target_grams: 280, min_grams: 240, kcal: 340, protein_g: 14.0 },
+            { key: 'sabzi', name: 'Palak Paneer / Greens Sabzi', category: 'Vegetables', target_grams: 120, min_grams: 95, kcal: 165, protein_g: 7.5 },
+            { key: 'curd', name: 'Boondi Raita', category: 'Dairy', target_grams: 80, min_grams: 60, kcal: 65, protein_g: 3.0 },
+            { key: 'banana', name: 'Seasonal Fruit (Banana)', category: 'Fruits', target_grams: 100, min_grams: 80, kcal: 95, protein_g: 1.2 },
+          ]},
+          { day_of_week: 'Thursday', total_kcal: 675, total_protein_g: 25.2, items: [
+            { key: 'dal', name: 'Chana Dal Fry', category: 'Pulses', target_grams: 150, min_grams: 125, kcal: 195, protein_g: 11.8 },
+            { key: 'roti', name: 'Whole Wheat Roti (3 pcs)', category: 'Grains', target_grams: 120, min_grams: 100, kcal: 280, protein_g: 9.0 },
+            { key: 'sabzi', name: 'Mix Veg Seasonal Sabzi', category: 'Vegetables', target_grams: 130, min_grams: 105, kcal: 140, protein_g: 3.8 },
+            { key: 'fruit', name: 'Fresh Apple / Guava Slices', category: 'Fruits', target_grams: 100, min_grams: 80, kcal: 60, protein_g: 0.6 },
+          ]},
+          { day_of_week: 'Friday', total_kcal: 685, total_protein_g: 19.0, items: [
+            { key: 'kadhi', name: 'Besan Kadhi Pakora', category: 'Pulses & Dairy', target_grams: 160, min_grams: 130, kcal: 205, protein_g: 9.5 },
+            { key: 'rice', name: 'Steamed Rice', category: 'Grains', target_grams: 200, min_grams: 170, kcal: 260, protein_g: 5.2 },
+            { key: 'sabzi', name: 'Bhindi / Green Beans Sabzi', category: 'Vegetables', target_grams: 120, min_grams: 95, kcal: 125, protein_g: 3.1 },
+            { key: 'banana', name: 'Ripe Banana (1 pc)', category: 'Fruits', target_grams: 100, min_grams: 80, kcal: 95, protein_g: 1.2 },
+          ]},
+          { day_of_week: 'Saturday', total_kcal: 605, total_protein_g: 21.4, items: [
+            { key: 'dal', name: 'Sambar / Toor Dal', category: 'Pulses', target_grams: 160, min_grams: 135, kcal: 190, protein_g: 10.8 },
+            { key: 'rice', name: 'Vegetable Pulao', category: 'Grains', target_grams: 210, min_grams: 175, kcal: 295, protein_g: 6.4 },
+            { key: 'curd', name: 'Fresh Plain Curd', category: 'Dairy', target_grams: 80, min_grams: 60, kcal: 55, protein_g: 3.2 },
+            { key: 'fruit', name: 'Seasonal Fruit (Orange/Apple)', category: 'Fruits', target_grams: 100, min_grams: 80, kcal: 65, protein_g: 1.0 },
+          ]},
+        ],
+        users: [
+          { id: 'usr_prov_01', name: 'Sunita Verma (Coordinator)', email: 'coordinator@feedingindia.org', pw_demo: 'Provider@123', role: 'provider', beneficiary_code: 'PRV-DEL-001', center_id: 'CTR-01', district: 'North Delhi' },
+          { id: 'usr_prov_02', name: 'Rajesh Yadav (Auditor)', email: 'auditor@feedingindia.org', pw_demo: 'Provider@123', role: 'provider', beneficiary_code: 'PRV-GGN-002', center_id: 'CTR-02', district: 'Gurugram East' },
+          { id: 'usr_pers_01', name: 'Aarav Kumar', email: 'aarav@student.org', pw_demo: 'Person@123', role: 'person', beneficiary_code: 'FI-DEL-1001', center_id: 'CTR-01', district: 'North Delhi' },
+          { id: 'usr_pers_02', name: 'Ananya Singh', email: 'ananya@student.org', pw_demo: 'Person@123', role: 'person', beneficiary_code: 'FI-DEL-1002', center_id: 'CTR-01', district: 'North Delhi' },
+          { id: 'usr_pers_03', name: 'Rohan Verma', email: 'rohan@student.org', pw_demo: 'Person@123', role: 'person', beneficiary_code: 'FI-GGN-1003', center_id: 'CTR-02', district: 'Gurugram East' },
+          { id: 'usr_pers_04', name: 'Meera Patel', email: 'meera@student.org', pw_demo: 'Person@123', role: 'person', beneficiary_code: 'FI-NOI-1004', center_id: 'CTR-03', district: 'Noida Sec-18' },
+          { id: 'usr_pers_05', name: 'Kabir Das', email: 'kabir@student.org', pw_demo: 'Person@123', role: 'person', beneficiary_code: 'FI-FBD-1005', center_id: 'CTR-04', district: 'Faridabad Central' },
+          { id: 'usr_pers_06', name: 'Priya Nair', email: 'priya@student.org', pw_demo: 'Person@123', role: 'person', beneficiary_code: 'FI-DEL-1006', center_id: 'CTR-01', district: 'North Delhi' },
+        ],
+        meal_claims: [
+          { id: 'clm_001', user_id: 'usr_pers_02', beneficiary_code: 'FI-DEL-1002', user_name: 'Ananya Singh', center_id: 'CTR-01', claim_date: t, claimed_at: `${t}T12:08:14`, served_by_id: 'usr_prov_01', served_by_name: 'Sunita Verma (Coordinator)', verification_method: 'qr_scan', status: 'SERVED' },
+          { id: 'clm_002', user_id: 'usr_pers_03', beneficiary_code: 'FI-GGN-1003', user_name: 'Rohan Verma', center_id: 'CTR-02', claim_date: t, claimed_at: `${t}T12:19:42`, served_by_id: 'usr_prov_02', served_by_name: 'Rajesh Yadav (Auditor)', verification_method: 'qr_scan', status: 'SERVED' },
+        ],
+        plate_audits: [
+          { id: 'aud_101', center_id: 'CTR-01', vendor_id: 'VND-01', day_of_week: 'Monday', audit_date: dMinus(0), delivery_delay_min: 2, compliance_score: 96.5, portion_score: 95.0, menu_match_score: 100.0, status: 'COMPLIANT', deviations: [] },
+          { id: 'aud_102', center_id: 'CTR-01', vendor_id: 'VND-01', day_of_week: 'Tuesday', audit_date: dMinus(1), delivery_delay_min: 0, compliance_score: 94.0, portion_score: 92.0, menu_match_score: 100.0, status: 'COMPLIANT', deviations: [] },
+          { id: 'aud_103', center_id: 'CTR-02', vendor_id: 'VND-02', day_of_week: 'Wednesday', audit_date: dMinus(2), delivery_delay_min: 8, compliance_score: 88.5, portion_score: 86.0, menu_match_score: 100.0, status: 'COMPLIANT', deviations: [{ item: 'Curd', issue: 'Slightly below target (-12%)', severity: 'warning' }] },
+          { id: 'aud_104', center_id: 'CTR-02', vendor_id: 'VND-02', day_of_week: 'Thursday', audit_date: dMinus(3), delivery_delay_min: 14, compliance_score: 79.0, portion_score: 74.0, menu_match_score: 75.0, status: 'DEVIATION', deviations: [{ item: 'Fruits', issue: 'Missing seasonal fruit portion', severity: 'critical' }] },
+          { id: 'aud_105', center_id: 'CTR-03', vendor_id: 'VND-03', day_of_week: 'Friday', audit_date: dMinus(4), delivery_delay_min: 24, compliance_score: 68.0, portion_score: 65.0, menu_match_score: 75.0, status: 'CRITICAL', deviations: [{ item: 'Dal/Kadhi', issue: 'Under-portioned (-34%)', severity: 'critical' }, { item: 'Banana', issue: 'Missing fruit', severity: 'critical' }] },
+          { id: 'aud_106', center_id: 'CTR-03', vendor_id: 'VND-03', day_of_week: 'Saturday', audit_date: dMinus(5), delivery_delay_min: 19, compliance_score: 73.5, portion_score: 72.0, menu_match_score: 75.0, status: 'DEVIATION', deviations: [{ item: 'Rice', issue: 'Under-portioned (-22%)', severity: 'warning' }] },
+          { id: 'aud_107', center_id: 'CTR-04', vendor_id: 'VND-04', day_of_week: 'Monday', audit_date: dMinus(0), delivery_delay_min: 11, compliance_score: 84.0, portion_score: 82.0, menu_match_score: 100.0, status: 'DEVIATION', deviations: [{ item: 'Sabzi', issue: 'Under-portioned (-19%)', severity: 'warning' }] },
+          { id: 'aud_108', center_id: 'CTR-04', vendor_id: 'VND-04', day_of_week: 'Tuesday', audit_date: dMinus(1), delivery_delay_min: 5, compliance_score: 91.5, portion_score: 90.0, menu_match_score: 100.0, status: 'COMPLIANT', deviations: [] },
+        ],
+        programs: [
+          {
+            id: 'prg_winter_01',
+            title: 'Winter Mid-Day Nutrition Drive',
+            center_id: 'CTR-01',
+            center_name: 'Govt. Sr. Sec. School, Rohini Sec-7',
+            start_date: t,
+            end_date: dMinus(-14),
+            duration_days: 15,
+            meal_window: '12:00 - 13:30',
+            capacity: 200,
+            description: 'Daily fortified dal, rice, seasonal sabzi, and banana nutrition plan for enrolled students.',
+            status: 'ACTIVE',
+            created_by: 'Sunita Verma (Coordinator)',
+            created_at: `${t}T09:00:00`,
+          },
+          {
+            id: 'prg_protein_02',
+            title: 'Exam Week High-Protein Meal Boost',
+            center_id: 'CTR-02',
+            center_name: 'Vidya Mandir Primary Center',
+            start_date: dMinus(-2),
+            end_date: dMinus(-9),
+            duration_days: 8,
+            meal_window: '12:15 - 13:45',
+            capacity: 150,
+            description: 'Extra pulses, rajma/paneer sabzi, and fresh curd + fruit servings during exam week.',
+            status: 'ACTIVE',
+            created_by: 'Rajesh Yadav (Auditor)',
+            created_at: `${t}T09:30:00`,
+          },
+        ],
+        program_registrations: [
+          {
+            id: 'reg_001',
+            program_id: 'prg_winter_01',
+            program_title: 'Winter Mid-Day Nutrition Drive',
+            user_id: 'usr_pers_02',
+            user_name: 'Ananya Singh',
+            beneficiary_code: 'FI-DEL-1002',
+            center_id: 'CTR-01',
+            registered_at: `${t}T09:42:10`,
+            status: 'REGISTERED',
+          },
+          {
+            id: 'reg_002',
+            program_id: 'prg_protein_02',
+            program_title: 'Exam Week High-Protein Meal Boost',
+            user_id: 'usr_pers_03',
+            user_name: 'Rohan Verma',
+            beneficiary_code: 'FI-GGN-1003',
+            center_id: 'CTR-02',
+            registered_at: `${t}T10:05:33`,
+            status: 'REGISTERED',
+          },
+        ],
+      };
+    }
+
+    function loadDb() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const seed = createSeedDb();
+          if (!Array.isArray(parsed.programs)) parsed.programs = seed.programs;
+          if (!Array.isArray(parsed.program_registrations)) parsed.program_registrations = seed.program_registrations;
+          return parsed;
+        }
+      } catch (_) {}
+      const seed = createSeedDb();
+      localStorage.setItem(STORE_KEY, JSON.stringify(seed));
+      return seed;
+    }
+
+    function saveDb(db) {
+      localStorage.setItem(STORE_KEY, JSON.stringify(db));
+    }
+
+    const state = {
+      db: loadDb(),
+      user: null,
+      fbApiKey: localStorage.getItem(FB_KEY_STORAGE) || '',
+      fbIdToken: localStorage.getItem('pv_fb_id_token') || '',
+      cvLoadedImage: null,
+      qrCameraStream: null,
+      qrScanTimer: null,
+      lastQrString: '',
+      liveSyncTimer: null,
+    };
+
+    // ---- Firebase RTDB & Auth Helpers ----
+    function fbAuthQs(extra = '') {
+      const params = [];
+      if (extra) params.push(extra);
+      if (state.fbIdToken) params.push(`auth=${encodeURIComponent(state.fbIdToken)}`);
+      return params.length ? `?${params.join('&')}` : '';
+    }
+
+    async function fbProbe() {
+      try {
+        const resp = await fetch(`${FB_RTDB_URL}/.json${fbAuthQs('shallow=true')}`);
+        if (resp.ok) return { status: 'connected', code: 200 };
+        if (resp.status === 401 || resp.status === 403) return { status: 'auth_required', code: resp.status };
+        return { status: 'unreachable', code: resp.status };
+      } catch (_) {
+        return { status: 'unreachable', code: 0 };
+      }
+    }
+
+    async function fbGet(path) {
+      try {
+        const resp = await fetch(`${FB_RTDB_URL}/${path.replace(/^\/+/, '')}.json${fbAuthQs()}`);
+        if (!resp.ok) return null;
+        return await resp.json();
+      } catch (_) { return null; }
+    }
+
+    async function fbPut(path, payload) {
+      try {
+        const resp = await fetch(`${FB_RTDB_URL}/${path.replace(/^\/+/, '')}.json${fbAuthQs()}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        return resp.ok;
+      } catch (_) { return false; }
+    }
+
+    async function fbPatch(path, payload) {
+      try {
+        const resp = await fetch(`${FB_RTDB_URL}/${path.replace(/^\/+/, '')}.json${fbAuthQs()}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        return resp.ok;
+      } catch (_) { return false; }
+    }
+
+    async function syncFromFirebase() {
+      const remote = await fbGet('platevision');
+      if (!remote || typeof remote !== 'object') return false;
+      const seed = createSeedDb();
+      let needPatch = false;
+      const patchPayload = {};
+
+      // Centers
+      if (remote.centers && typeof remote.centers === 'object') {
+        state.db.centers = Array.isArray(remote.centers) ? remote.centers.filter(Boolean) : Object.values(remote.centers);
+      } else {
+        patchPayload.centers = Object.fromEntries(seed.centers.map((c) => [c.id, c]));
+        needPatch = true;
+      }
+
+      // Vendors
+      if (remote.vendors && typeof remote.vendors === 'object') {
+        state.db.vendors = Array.isArray(remote.vendors) ? remote.vendors.filter(Boolean) : Object.values(remote.vendors);
+      } else {
+        patchPayload.vendors = Object.fromEntries(seed.vendors.map((v) => [v.id, v]));
+        needPatch = true;
+      }
+
+      // Menu plans (Monday..Saturday)
+      const dayOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      if (remote.menu_plans && typeof remote.menu_plans === 'object') {
+        const arr = Array.isArray(remote.menu_plans) ? remote.menu_plans.filter(Boolean) : Object.values(remote.menu_plans);
+        state.db.menu_plans = dayOrder.map((d) => arr.find((m) => m.day_of_week === d)).filter(Boolean);
+        if (!state.db.menu_plans.length) state.db.menu_plans = seed.menu_plans;
+      } else {
+        patchPayload.menu_plans = Object.fromEntries(seed.menu_plans.map((m) => [m.day_of_week, m]));
+        needPatch = true;
+      }
+
+      // Users (merge seed demo users if missing in RTDB so demo accounts always work across browsers)
+      const remoteUsers = (remote.users && typeof remote.users === 'object')
+        ? (Array.isArray(remote.users) ? Object.fromEntries(remote.users.filter(Boolean).map((u) => [u.id, u])) : { ...remote.users })
+        : {};
+      const missingUsers = {};
+      for (const su of seed.users) {
+        if (!remoteUsers[su.id]) {
+          const cleanSeedUser = { ...su, pw_hash: await sha256Hex(su.pw_demo) };
+          delete cleanSeedUser.pw_demo;
+          remoteUsers[su.id] = cleanSeedUser;
+          missingUsers[su.id] = cleanSeedUser;
+        }
+      }
+      state.db.users = Object.values(remoteUsers);
+      if (Object.keys(missingUsers).length) {
+        await fbPatch('platevision/users', missingUsers);
+      }
+
+      // Meal claims (supports nested {date: {uid: claim}} AND flat list/map)
+      const claims = [];
+      if (remote.meal_claims && typeof remote.meal_claims === 'object') {
+        const vals = Array.isArray(remote.meal_claims) ? remote.meal_claims : Object.values(remote.meal_claims);
+        vals.forEach((v) => {
+          if (!v) return;
+          if (v.user_id && v.claim_date) claims.push(v);
+          else if (typeof v === 'object') Object.values(v).forEach((c) => { if (c && c.user_id) claims.push(c); });
+        });
+      }
+      state.db.meal_claims = claims;
+
+      // Plate audits
+      if (remote.plate_audits && typeof remote.plate_audits === 'object') {
+        const arr = Array.isArray(remote.plate_audits) ? remote.plate_audits.filter(Boolean) : Object.values(remote.plate_audits);
+        state.db.plate_audits = arr.sort((a, b) => String(b.created_at || b.audit_date || '').localeCompare(String(a.created_at || a.audit_date || '')));
+      }
+
+      // Programs
+      if (remote.programs && typeof remote.programs === 'object') {
+        const arr = Array.isArray(remote.programs) ? remote.programs.filter(Boolean) : Object.values(remote.programs);
+        state.db.programs = arr.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+      } else {
+        patchPayload.programs = Object.fromEntries(seed.programs.map((p) => [p.id, p]));
+        needPatch = true;
+      }
+
+      // Program registrations (nested {program_id: {user_id: reg}} or flat)
+      if (remote.program_registrations && typeof remote.program_registrations === 'object') {
+        const regs = [];
+        const vals = Array.isArray(remote.program_registrations) ? remote.program_registrations : Object.values(remote.program_registrations);
+        vals.forEach((v) => {
+          if (!v) return;
+          if (v.program_id && v.user_id) regs.push(v);
+          else if (typeof v === 'object') Object.values(v).forEach((r) => { if (r && r.program_id && r.user_id) regs.push(r); });
+        });
+        state.db.program_registrations = regs.sort((a, b) => String(b.registered_at || '').localeCompare(String(a.registered_at || '')));
+      } else {
+        const regObj = {};
+        seed.program_registrations.forEach((r) => {
+          if (!regObj[r.program_id]) regObj[r.program_id] = {};
+          regObj[r.program_id][r.user_id] = r;
+        });
+        patchPayload.program_registrations = regObj;
+        needPatch = true;
+      }
+
+      if (needPatch) {
+        await fbPatch('platevision', patchPayload);
+      }
+      saveDb(state.db);
+      return true;
+    }
+
+    async function fbAuthCall(endpoint, email, password) {
+      if (!state.fbApiKey) return null;
+      try {
+        const resp = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${endpoint}?key=${encodeURIComponent(state.fbApiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password, returnSecureToken: true }),
+        });
+        const data = await resp.json();
+        if (resp.ok && data.idToken) {
+          state.fbIdToken = data.idToken;
+          localStorage.setItem('pv_fb_id_token', data.idToken);
+          return data;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    async function refreshFirebaseStatus() {
+      const dot = document.getElementById('fb-dot');
+      const txt = document.getElementById('fb-status-text');
+      const box = document.getElementById('fb-modal-status');
+      const probe = await fbProbe();
+      dot.className = 'dot';
+      const keyInfo = state.fbApiKey ? `Web API Key configured (${state.fbApiKey.slice(0, 6)}...).` : 'No Web API Key set yet.';
+      if (probe.status === 'connected') {
+        dot.classList.add('ok'); txt.textContent = 'Firebase RTDB: Live';
+        box.className = 'alert alert-ok'; box.textContent = `Connected to Firebase RTDB (200 OK). ${keyInfo}`;
+      } else if (probe.status === 'auth_required') {
+        dot.classList.add('warn'); txt.textContent = 'Firebase: Auth Required';
+        box.className = 'alert alert-info'; box.textContent = `Firebase RTDB reachable (401 Permission denied without auth token). ${keyInfo}`;
+      } else {
+        dot.classList.add('err'); txt.textContent = 'Firebase: Local Mode';
+        box.className = 'alert alert-err'; box.textContent = `Could not reach Firebase RTDB directly; using local browser DB. ${keyInfo}`;
+      }
+    }
+
+    async function buildQrString(user) {
+      const d = todayIso();
+      const sig = (await sha256Hex(`${user.id}|${user.beneficiary_code}|${user.center_id}|${d}|platevision`)).slice(0, 14);
+      return JSON.stringify({ v: 1, app: 'PlateVision', uid: user.id, code: user.beneficiary_code, name: user.name, center: user.center_id, date: d, sig });
+    }
+
+    // ---- Auth Flows ----
+    function enterApp() {
+      document.getElementById('auth-view').classList.add('hidden');
+      document.getElementById('user-nav').classList.remove('hidden');
+      document.getElementById('nav-user-name').textContent = `${state.user.name} (${state.user.beneficiary_code})`;
+      const badge = document.getElementById('nav-mode-badge');
+      if (state.user.role === 'provider') {
+        badge.textContent = 'Mode 2 · Provider'; badge.className = 'badge badge-amber';
+        document.getElementById('person-view').classList.add('hidden');
+        document.getElementById('provider-view').classList.remove('hidden');
+        loadProviderView();
+      } else {
+        badge.textContent = 'Mode 1 · Person'; badge.className = 'badge badge-sky';
+        document.getElementById('provider-view').classList.add('hidden');
+        document.getElementById('person-view').classList.remove('hidden');
+        loadPersonView();
+      }
+    }
+
+    function showAuthView() {
+      document.getElementById('auth-view').classList.remove('hidden');
+      document.getElementById('person-view').classList.add('hidden');
+      document.getElementById('provider-view').classList.add('hidden');
+      document.getElementById('user-nav').classList.add('hidden');
+    }
+
+    function bindAuthEvents() {
+      const tabLogin = document.getElementById('auth-tab-login'), tabReg = document.getElementById('auth-tab-register');
+      const loginForm = document.getElementById('login-form'), regForm = document.getElementById('register-form');
+      const errBox = document.getElementById('auth-alert');
+      const showErr = (m) => { errBox.textContent = m; errBox.classList.remove('hidden'); };
+      const hideErr = () => errBox.classList.add('hidden');
+
+      tabLogin.addEventListener('click', () => { tabLogin.classList.add('active'); tabReg.classList.remove('active'); loginForm.classList.remove('hidden'); regForm.classList.add('hidden'); hideErr(); });
+      tabReg.addEventListener('click', () => { tabReg.classList.add('active'); tabLogin.classList.remove('active'); regForm.classList.remove('hidden'); loginForm.classList.add('hidden'); hideErr(); });
+
+      document.querySelectorAll('.mode-option').forEach((btn) => btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-option').forEach((b) => b.classList.remove('selected'));
+        btn.classList.add('selected'); document.getElementById('reg-role').value = btn.dataset.role;
+      }));
+
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault(); hideErr();
+        await syncFromFirebase();
+        const email = document.getElementById('login-email').value.trim().toLowerCase();
+        const pw = document.getElementById('login-password').value;
+        const user = state.db.users.find((u) => u.email.toLowerCase() === email);
+        if (!user) { showErr('Invalid email or password.'); return; }
+        const expectedHash = user.pw_hash || (user.pw_demo ? await sha256Hex(user.pw_demo) : '');
+        const actualHash = await sha256Hex(pw);
+        if (expectedHash && actualHash !== expectedHash) { showErr('Invalid email or password.'); return; }
+        await fbAuthCall('signInWithPassword', email, pw);
+        state.user = user;
+        localStorage.setItem(SESSION_KEY, user.id);
+        refreshFirebaseStatus();
+        enterApp();
+      });
+
+      regForm.addEventListener('submit', async (e) => {
+        e.preventDefault(); hideErr();
+        await syncFromFirebase();
+        const role = document.getElementById('reg-role').value;
+        const name = document.getElementById('reg-name').value.trim();
+        const email = document.getElementById('reg-email').value.trim().toLowerCase();
+        const cid = document.getElementById('reg-center').value;
+        const pw = document.getElementById('reg-password').value;
+        if (state.db.users.some((u) => u.email.toLowerCase() === email)) { showErr('An account with this email already exists.'); return; }
+        const center = state.db.centers.find((c) => c.id === cid) || state.db.centers[0];
+        const newUser = {
+          id: 'usr_' + Math.random().toString(36).slice(2, 10),
+          name, email, pw_hash: await sha256Hex(pw), role,
+          beneficiary_code: `${role === 'person' ? 'FI' : 'PRV'}-${center.id.slice(-2)}-${Math.floor(1000 + Math.random() * 9000)}`,
+          center_id: center.id, district: center.district,
+          created_at: nowTimeIso(),
+        };
+        state.db.users.push(newUser);
+        saveDb(state.db);
+        await fbAuthCall('signUp', email, pw);
+        await fbPut(`platevision/users/${newUser.id}`, newUser);
+        state.user = newUser;
+        localStorage.setItem(SESSION_KEY, newUser.id);
+        refreshFirebaseStatus();
+        enterApp();
+      });
+
+      document.getElementById('demo-person-btn').addEventListener('click', () => {
+        document.getElementById('login-email').value = 'aarav@student.org';
+        document.getElementById('login-password').value = 'Person@123';
+        loginForm.dispatchEvent(new Event('submit'));
+      });
+      document.getElementById('demo-provider-btn').addEventListener('click', () => {
+        document.getElementById('login-email').value = 'coordinator@feedingindia.org';
+        document.getElementById('login-password').value = 'Provider@123';
+        loginForm.dispatchEvent(new Event('submit'));
+      });
+      document.getElementById('btn-logout').addEventListener('click', () => {
+        localStorage.removeItem(SESSION_KEY);
+        state.user = null;
+        stopQrCamera();
+        showAuthView();
+      });
+    }
+
+    // ---- Mode 1: Person ----
+    async function loadPersonView() {
+      const u = state.user, today = todayIso(), dayName = todayDayName();
+      const qrStr = await buildQrString(u);
+      state.lastQrString = qrStr;
+      window.PlateQR.renderQRToCanvas(document.getElementById('person-qr-canvas'), qrStr, 220);
+      document.getElementById('person-qr-code-label').textContent = u.beneficiary_code;
+      document.getElementById('person-name-heading').textContent = u.name;
+      document.getElementById('person-bcode').textContent = u.beneficiary_code;
+      document.getElementById('person-date-badge').textContent = `${dayName} · ${today}`;
+
+      const center = state.db.centers.find((c) => c.id === u.center_id);
+      if (center) {
+        document.getElementById('person-center-line').textContent = `${center.name} · ${center.district}`;
+        document.getElementById('person-window').textContent = `${center.meal_window_start} - ${center.meal_window_end}`;
+      }
+
+      const claimToday = state.db.meal_claims.find((c) => c.user_id === u.id && c.claim_date === today);
+      const banner = document.getElementById('person-status-banner'), txt = document.getElementById('person-status-text'), bw = document.getElementById('person-claim-badge-wrap');
+      if (claimToday) {
+        banner.className = 'status-banner served';
+        txt.textContent = `MEAL SERVED ✓ — Verified at ${claimToday.claimed_at.slice(11, 19)} by ${claimToday.served_by_name}`;
+        bw.innerHTML = '<span class="badge badge-green">SERVED TODAY ✓</span>';
+      } else {
+        banner.className = 'status-banner eligible';
+        txt.textContent = "ELIGIBLE FOR TODAY'S MEAL — Present this QR pass at the serving counter.";
+        bw.innerHTML = '<span class="badge badge-amber">ELIGIBLE · NOT YET SERVED</span>';
+      }
+
+      const menu = state.db.menu_plans.find((m) => m.day_of_week === dayName) || state.db.menu_plans[0];
+      if (menu) {
+        document.getElementById('person-menu-subtitle').textContent = `${menu.day_of_week} Prescribed Meal Plan`;
+        document.getElementById('person-menu-totals').textContent = `${menu.total_kcal} kcal · ${menu.total_protein_g}g protein`;
+        document.getElementById('person-menu-tbody').innerHTML = menu.items.map((i) =>
+          `<tr><td><strong>${escapeHtml(i.name)}</strong></td><td><span class="badge badge-slate">${escapeHtml(i.category)}</span></td><td class="mono">${i.target_grams}g</td><td class="mono">${i.kcal} kcal</td></tr>`
+        ).join('');
+      }
+
+      const hist = state.db.meal_claims.filter((c) => c.user_id === u.id).slice().reverse();
+      document.getElementById('person-history-tbody').innerHTML = hist.length
+        ? hist.map((h) => `<tr><td class="mono">${escapeHtml(h.claim_date)}</td><td class="mono">${escapeHtml(h.claimed_at.slice(11, 19))}</td><td>${escapeHtml(h.served_by_name)}</td><td><span class="badge badge-green">${escapeHtml(h.status)}</span></td></tr>`).join('')
+        : '<tr><td colspan="4" style="color:var(--ink-muted);">No meals claimed yet.</td></tr>';
+
+      renderPersonPrograms();
+    }
+
+    function renderPersonPrograms() {
+      const u = state.user;
+      if (!u) return;
+      const progs = state.db.programs || [];
+      const regs = state.db.program_registrations || [];
+      const myRegs = regs.filter((r) => r.user_id === u.id);
+      const myProgIds = new Set(myRegs.map((r) => r.program_id));
+
+      const listEl = document.getElementById('person-programs-list');
+      if (!progs.length) {
+        listEl.innerHTML = '<div style="color:var(--ink-muted);font-size:13px;">No meal programs scheduled right now.</div>';
+      } else {
+        listEl.innerHTML = progs.map((p) => {
+          const count = regs.filter((r) => r.program_id === p.id).length;
+          const isRegistered = myProgIds.has(p.id);
+          const isFull = count >= Number(p.capacity || 0);
+          const isClosed = p.status !== 'ACTIVE';
+          let actionHtml = '';
+          if (isRegistered) {
+            actionHtml = '<span class="badge badge-green">REGISTERED ✓</span>';
+          } else if (isClosed) {
+            actionHtml = '<span class="badge badge-slate">CLOSED</span>';
+          } else if (isFull) {
+            actionHtml = '<span class="badge badge-red">FULL</span>';
+          } else {
+            actionHtml = `<button class="btn btn-primary btn-sm person-reg-prog-btn" data-pid="${escapeHtml(p.id)}" type="button">Register for Program</button>`;
+          }
+          return `
+            <div style="border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--surface-alt);">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+                <div>
+                  <strong style="font-size:14.5px;">${escapeHtml(p.title)}</strong>
+                  <div style="font-size:12px;color:var(--ink-muted);">${escapeHtml(p.center_name)} · Window ${escapeHtml(p.meal_window)}</div>
+                </div>
+                ${actionHtml}
+              </div>
+              <div style="font-size:12.5px;color:var(--ink);margin-bottom:8px;">${escapeHtml(p.description || '')}</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;">
+                <span class="badge badge-sky">Duration: ${escapeHtml(p.start_date)} &rarr; ${escapeHtml(p.end_date)} (${p.duration_days} days)</span>
+                <span class="badge badge-slate">Enrolled: ${count} / ${p.capacity}</span>
+              </div>
+            </div>`;
+        }).join('');
+
+        listEl.querySelectorAll('.person-reg-prog-btn').forEach((btn) => {
+          btn.addEventListener('click', () => registerPersonForProgram(btn.dataset.pid));
+        });
+      }
+
+      const regTbody = document.getElementById('person-prog-regs-tbody');
+      regTbody.innerHTML = myRegs.length
+        ? myRegs.map((r) => {
+            const p = progs.find((x) => x.id === r.program_id);
+            const dur = p ? `${p.start_date} → ${p.end_date} (${p.duration_days}d)` : '—';
+            const cname = p ? p.center_name : r.center_id;
+            return `<tr>
+              <td><strong>${escapeHtml(r.program_title)}</strong></td>
+              <td class="mono" style="font-size:12px;">${escapeHtml(dur)}</td>
+              <td>${escapeHtml(cname)}</td>
+              <td class="mono" style="font-size:12px;">${escapeHtml((r.registered_at || '').replace('T', ' ').slice(0, 16))}</td>
+              <td><span class="badge badge-green">${escapeHtml(r.status)}</span></td>
+            </tr>`;
+          }).join('')
+        : '<tr><td colspan="5" style="color:var(--ink-muted);">You have not registered for any programs yet.</td></tr>';
+    }
+
+    async function registerPersonForProgram(programId) {
+      const u = state.user;
+      const prog = (state.db.programs || []).find((p) => p.id === programId);
+      if (!u || !prog) return;
+      const regs = state.db.program_registrations || [];
+      if (regs.some((r) => r.program_id === programId && r.user_id === u.id)) return;
+      const reg = {
+        id: 'reg_' + Math.random().toString(36).slice(2, 10),
+        program_id: prog.id,
+        program_title: prog.title,
+        user_id: u.id,
+        user_name: u.name,
+        beneficiary_code: u.beneficiary_code,
+        center_id: u.center_id,
+        registered_at: nowTimeIso(),
+        status: 'REGISTERED',
+      };
+      state.db.program_registrations.unshift(reg);
+      saveDb(state.db);
+      await fbPut(`platevision/program_registrations/${prog.id}/${u.id}`, reg);
+      const alertBox = document.getElementById('person-programs-alert');
+      alertBox.textContent = `Registered ✓ You are enrolled in "${prog.title}" (${prog.start_date} to ${prog.end_date}).`;
+      alertBox.classList.remove('hidden');
+      renderPersonPrograms();
+    }
+
+    function bindPersonEvents() {
+      document.getElementById('btn-refresh-pass').addEventListener('click', async () => {
+        await syncFromFirebase();
+        await loadPersonView();
+      });
+      document.getElementById('btn-copy-qr').addEventListener('click', async () => {
+        if (!state.lastQrString) return;
+        try { await navigator.clipboard.writeText(state.lastQrString); const b = document.getElementById('btn-copy-qr'); b.textContent = 'Copied!'; setTimeout(() => (b.textContent = 'Copy QR Data'), 1500); } catch (_) {}
+      });
+      document.getElementById('btn-download-qr').addEventListener('click', () => {
+        const a = document.createElement('a'); a.download = `PlateVision-Pass-${state.user?.beneficiary_code || 'QR'}.png`;
+        a.href = document.getElementById('person-qr-canvas').toDataURL('image/png'); a.click();
+      });
+    }
+
+    // ---- Mode 2: Provider ----
+    function showScanResult(kind, msg) {
+      const box = document.getElementById('scan-result-box');
+      box.className = `alert ${kind === 'ok' ? 'alert-ok' : 'alert-err'}`;
+      box.textContent = msg; box.classList.remove('hidden');
+    }
+
+    async function submitQrScan(rawInput) {
+      const today = todayIso();
+      let targetUser = null, method = 'manual_code';
+      if (rawInput.startsWith('{')) {
+        method = 'qr_scan';
+        try {
+          const qr = JSON.parse(rawInput);
+          targetUser = state.db.users.find((u) => u.id === qr.uid && u.role === 'person');
+          if (!targetUser) { showScanResult('err', 'Beneficiary not found for QR pass.'); return; }
+          if (qr.date !== today) { showScanResult('err', `QR pass is for ${qr.date}, not today (${today}).`); return; }
+          const expectedSig = (await sha256Hex(`${targetUser.id}|${targetUser.beneficiary_code}|${targetUser.center_id}|${qr.date}|platevision`)).slice(0, 14);
+          if (qr.sig !== expectedSig) { showScanResult('err', 'Invalid or tampered QR signature.'); return; }
+        } catch (_) {
+          targetUser = state.db.users.find((u) => u.beneficiary_code.toUpperCase() === rawInput.trim().toUpperCase() && u.role === 'person');
+        }
+      } else {
+        targetUser = state.db.users.find((u) => u.beneficiary_code.toUpperCase() === rawInput.trim().toUpperCase() && u.role === 'person');
+      }
+
+      if (!targetUser) { showScanResult('err', `No beneficiary found for "${rawInput}".`); return; }
+      const existing = state.db.meal_claims.find((c) => c.user_id === targetUser.id && c.claim_date === today);
+      if (existing) {
+        showScanResult('err', `${targetUser.name} (${targetUser.beneficiary_code}) already received today's meal at ${existing.claimed_at.slice(11, 19)}.`);
+        return;
+      }
+
+      const claim = {
+        id: 'clm_' + Math.random().toString(36).slice(2, 10),
+        user_id: targetUser.id, beneficiary_code: targetUser.beneficiary_code, user_name: targetUser.name,
+        center_id: targetUser.center_id, claim_date: today, claimed_at: nowTimeIso(),
+        served_by_id: state.user.id, served_by_name: state.user.name, verification_method: method, status: 'SERVED',
+      };
+      state.db.meal_claims.push(claim);
+      saveDb(state.db);
+      fbPut(`platevision/meal_claims/${today}/${targetUser.id}`, claim);
+      showScanResult('ok', `SERVED ✓ ${targetUser.name} (${targetUser.beneficiary_code}) verified at ${claim.claimed_at.slice(11, 19)}.`);
+      document.getElementById('scan-input').value = '';
+      await renderRoster();
+    }
+
+    async function startQrCamera() {
+      const video = document.getElementById('qr-video'), hint = document.getElementById('cam-qr-hint');
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        state.qrCameraStream = stream; video.srcObject = stream; video.classList.remove('hidden'); await video.play();
+        document.getElementById('btn-start-cam-qr').classList.add('hidden');
+        document.getElementById('btn-stop-cam-qr').classList.remove('hidden');
+        if (!('BarcodeDetector' in window)) { hint.textContent = 'Camera active. Live BarcodeDetector unavailable in this browser; use Upload QR Image or Roster Scan.'; return; }
+        hint.textContent = 'Point a Person QR pass at the camera...';
+        const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+        state.qrScanTimer = setInterval(async () => {
+          if (!state.qrCameraStream) return;
+          try {
+            const codes = await detector.detect(video);
+            if (codes.length > 0) { document.getElementById('scan-input').value = codes[0].rawValue; stopQrCamera(); await submitQrScan(codes[0].rawValue); }
+          } catch (_) {}
+        }, 450);
+      } catch (err) { hint.textContent = 'Camera access denied or unavailable: ' + err.message; }
+    }
+
+    function stopQrCamera() {
+      if (state.qrScanTimer) { clearInterval(state.qrScanTimer); state.qrScanTimer = null; }
+      if (state.qrCameraStream) { state.qrCameraStream.getTracks().forEach((t) => t.stop()); state.qrCameraStream = null; }
+      document.getElementById('qr-video')?.classList.add('hidden');
+      document.getElementById('btn-start-cam-qr')?.classList.remove('hidden');
+      document.getElementById('btn-stop-cam-qr')?.classList.add('hidden');
+    }
+
+    async function renderRoster() {
+      const today = todayIso();
+      const persons = state.db.users.filter((u) => u.role === 'person');
+      const claimsByUid = Object.fromEntries(state.db.meal_claims.filter((c) => c.claim_date === today).map((c) => [c.user_id, c]));
+      const servedCount = persons.filter((p) => Boolean(claimsByUid[p.id])).length;
+      const pct = persons.length ? Math.round((servedCount / persons.length) * 100) : 0;
+
+      document.getElementById('qr-kpi-total').textContent = persons.length;
+      document.getElementById('qr-kpi-served').textContent = servedCount;
+      document.getElementById('qr-kpi-pending').textContent = persons.length - servedCount;
+      document.getElementById('qr-kpi-pct').textContent = `${pct}%`;
+      document.getElementById('qr-kpi-bar').style.width = `${pct}%`;
+
+      const filter = document.getElementById('roster-status-filter').value;
+      const rows = [];
+      for (const p of persons) {
+        const claim = claimsByUid[p.id];
+        const status = claim ? 'SERVED' : 'PENDING';
+        if (filter !== 'ALL' && filter !== status) continue;
+        const qrStr = await buildQrString(p);
+        const badge = claim ? `<span class="badge badge-green">SERVED ${claim.claimed_at.slice(11, 16)}</span>` : '<span class="badge badge-amber">PENDING</span>';
+        rows.push(`<tr><td><strong>${escapeHtml(p.name)}</strong><div style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(p.email)}</div></td><td class="mono">${escapeHtml(p.beneficiary_code)}</td><td>${escapeHtml(p.center_id)}</td><td>${badge}</td><td><button class="btn btn-outline btn-sm roster-scan-btn" data-qr='${escapeHtml(qrStr)}' type="button">${claim ? 'Re-Verify' : 'Scan QR'}</button></td></tr>`);
+      }
+      const tbody = document.getElementById('roster-tbody');
+      tbody.innerHTML = rows.join('');
+      tbody.querySelectorAll('.roster-scan-btn').forEach((b) => b.addEventListener('click', () => submitQrScan(b.dataset.qr)));
+    }
+
+    function snapshotCleanCvImage(canvas) {
+      const off = document.createElement('canvas'); off.width = canvas.width; off.height = canvas.height;
+      off.getContext('2d').drawImage(canvas, 0, 0); state.cvLoadedImage = off;
+    }
+
+    function runCvAnalysis() {
+      if (!state.cvLoadedImage) return;
+      const centerId = document.getElementById('cv-center').value;
+      const vendorId = document.getElementById('cv-vendor').value;
+      const dayName = document.getElementById('cv-day').value;
+      const delayMin = parseInt(document.getElementById('cv-delay').value || '0', 10);
+      const menu = state.db.menu_plans.find((m) => m.day_of_week === dayName) || state.db.menu_plans[0];
+
+      const a = window.PlateVisionCV.analyzeCanvas(state.cvLoadedImage, menu.items, delayMin);
+
+      // Draw overlays
+      const canvas = document.getElementById('cv-canvas'), ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height, g = a.plate_geometry;
+      ctx.drawImage(state.cvLoadedImage, 0, 0, w, h);
+      ctx.save(); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5; ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.arc(g.cx_norm * w, g.cy_norm * h, g.radius_norm * Math.min(w, h), 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      a.detected_items.forEach((item) => {
+        const x = item.bbox.x * w, y = item.bbox.y * h, bw = item.bbox.w * w, bh = item.bbox.h * h;
+        ctx.strokeStyle = item.color; ctx.lineWidth = 2.5; ctx.strokeRect(x, y, bw, bh);
+        const tag = `${item.key.toUpperCase()} · ${item.estimated_grams}g`;
+        ctx.font = 'bold 11.5px "JetBrains Mono", monospace';
+        const tw = ctx.measureText(tag).width + 10, ty = Math.max(18, y);
+        ctx.fillStyle = 'rgba(17,24,39,0.86)'; ctx.fillRect(x, ty - 18, tw, 18);
+        ctx.fillStyle = '#fff'; ctx.fillText(tag, x + 5, ty - 5);
+      });
+
+      document.getElementById('cv-results-empty').classList.add('hidden');
+      document.getElementById('cv-results-panel').classList.remove('hidden');
+      document.getElementById('cv-engine-meta').textContent = `Engine: ${a.engine} · Calibrated ${g.px_per_cm} px/cm (30.0 cm steel plate)`;
+      document.getElementById('cv-res-compliance').textContent = `${a.compliance_score}%`;
+      document.getElementById('cv-res-portion').textContent = `${a.portion_score}%`;
+      document.getElementById('cv-res-menu').textContent = `${a.menu_match_score}%`;
+      document.getElementById('cv-res-geom').textContent = `${g.px_per_cm} px/cm`;
+      const stEl = document.getElementById('cv-res-status');
+      stEl.textContent = a.status;
+      stEl.className = `badge ${a.status === 'COMPLIANT' ? 'badge-green' : a.status === 'DEVIATION' ? 'badge-amber' : 'badge-red'}`;
+      document.getElementById('cv-deviations-box').innerHTML = a.deviations.length === 0
+        ? '<div class="alert alert-ok">No deviations detected. All prescribed nutrition items meet target portions.</div>'
+        : a.deviations.map((d) => `<div class="alert ${d.severity === 'critical' ? 'alert-err' : 'alert-info'}" style="margin-bottom:6px;"><strong>${escapeHtml(d.type)}:</strong> ${escapeHtml(d.issue)}</div>`).join('');
+      document.getElementById('cv-crosscheck-tbody').innerHTML = a.cross_check.map((r) => {
+        const cls = r.status === 'OK' ? 'badge-green' : r.status === 'SLIGHT_UNDER' ? 'badge-amber' : 'badge-red';
+        return `<tr><td><strong>${escapeHtml(r.name)}</strong><div style="font-size:11px;color:var(--ink-muted);">${escapeHtml(r.category)}</div></td><td class="mono">${r.target_grams}g</td><td class="mono">${r.detected_grams}g</td><td class="mono">${r.fill_pct}%</td><td><span class="badge ${cls}">${escapeHtml(r.status)}</span></td></tr>`;
+      }).join('');
+
+      // Save audit & sync to Firebase
+      const auditRec = {
+        id: 'aud_' + Math.random().toString(36).slice(2, 10),
+        center_id: centerId, vendor_id: vendorId, day_of_week: dayName, audit_date: todayIso(),
+        auditor_name: state.user.name, delivery_delay_min: delayMin,
+        compliance_score: a.compliance_score, portion_score: a.portion_score, menu_match_score: a.menu_match_score,
+        status: a.status, deviations: a.deviations, created_at: nowTimeIso(),
+      };
+      state.db.plate_audits.unshift(auditRec);
+      saveDb(state.db);
+      fbPut(`platevision/plate_audits/${auditRec.id}`, auditRec);
+      renderAnalytics();
+    }
+
+    function renderMenus() {
+      const grid = document.getElementById('menus-grid');
+      grid.innerHTML = state.db.menu_plans.map((m) => `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div><h4 style="margin:0;font-size:16px;">${escapeHtml(m.day_of_week)}</h4><div style="font-size:12px;color:var(--ink-muted);">${m.total_kcal} kcal · ${m.total_protein_g}g protein</div></div>
+            <button class="btn btn-outline btn-sm save-menu-btn" data-day="${escapeHtml(m.day_of_week)}" type="button">Save Changes</button>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>Item</th><th>Target</th><th>Min</th><th>Kcal</th></tr></thead><tbody>
+          ${m.items.map((it, idx) => `<tr><td><strong>${escapeHtml(it.name)}</strong><div style="font-size:11px;color:var(--ink-muted);">${escapeHtml(it.category)}</div></td><td><input type="number" class="menu-target-in mono" data-day="${escapeHtml(m.day_of_week)}" data-idx="${idx}" value="${it.target_grams}" style="width:74px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;" /> g</td><td><input type="number" class="menu-min-in mono" data-day="${escapeHtml(m.day_of_week)}" data-idx="${idx}" value="${it.min_grams}" style="width:74px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;" /> g</td><td class="mono">${it.kcal}</td></tr>`).join('')}
+          </tbody></table></div>
+        </div>`
+      ).join('');
+      grid.querySelectorAll('.save-menu-btn').forEach((btn) => btn.addEventListener('click', () => {
+        const day = btn.dataset.day, m = state.db.menu_plans.find((x) => x.day_of_week === day);
+        if (!m) return;
+        m.items = m.items.map((it, idx) => ({
+          ...it,
+          target_grams: parseInt(grid.querySelector(`.menu-target-in[data-day="${day}"][data-idx="${idx}"]`).value, 10) || it.target_grams,
+          min_grams: parseInt(grid.querySelector(`.menu-min-in[data-day="${day}"][data-idx="${idx}"]`).value, 10) || it.min_grams,
+        }));
+        saveDb(state.db);
+        fbPut(`platevision/menu_plans/${day}`, m);
+        btn.textContent = 'Saved ✓'; setTimeout(() => (btn.textContent = 'Save Changes'), 1500);
+      }));
+    }
+
+    function computeVendorScorecards() {
+      return state.db.vendors.map((v) => {
+        const va = state.db.plate_audits.filter((a) => a.vendor_id === v.id);
+        const count = va.length;
+        if (!count) return { ...v, audit_count: 0, timeliness_score: 100, portion_compliance: 100, menu_adherence: 100, avg_delay_min: 0, sla_score: 100, grade: 'A', top_anomaly: 'None' };
+        const avgPort = va.reduce((s, a) => s + a.portion_score, 0) / count;
+        const avgMenu = va.reduce((s, a) => s + a.menu_match_score, 0) / count;
+        const avgDelay = va.reduce((s, a) => s + a.delivery_delay_min, 0) / count;
+        const onTime = va.filter((a) => a.delivery_delay_min <= 10).length;
+        const timeScore = Math.max(0, Math.min(100, (onTime / count) * 100 * 0.7 + Math.max(0, 100 - avgDelay * 2.5) * 0.3));
+        let anomCount = 0; const anomMap = {};
+        va.forEach((a) => (a.deviations || []).forEach((d) => { anomCount++; const k = d.item || d.type || 'Anomaly'; anomMap[k] = (anomMap[k] || 0) + 1; }));
+        const topAnom = Object.keys(anomMap).length ? Object.entries(anomMap).sort((x, y) => y[1] - x[1])[0][0] : 'None';
+        const pen = Math.min(20, (anomCount / count) * 6.5);
+        const sla = Math.round(Math.max(0, 0.35 * timeScore + 0.40 * avgPort + 0.25 * avgMenu - pen * 0.35) * 10) / 10;
+        const grade = sla >= 90 ? 'A' : sla >= 80 ? 'B' : sla >= 70 ? 'C' : 'D';
+        return {
+          ...v, audit_count: count, timeliness_score: Math.round(timeScore * 10) / 10,
+          portion_compliance: Math.round(avgPort * 10) / 10, menu_adherence: Math.round(avgMenu * 10) / 10,
+          avg_delay_min: Math.round(avgDelay * 10) / 10, sla_score: sla, grade, top_anomaly: topAnom,
+        };
+      }).sort((a, b) => b.sla_score - a.sla_score);
+    }
+
+    function renderAnalytics() {
+      const audits = state.db.plate_audits;
+      const avgComp = audits.length ? Math.round((audits.reduce((s, a) => s + a.compliance_score, 0) / audits.length) * 10) / 10 : 100;
+      const avgPort = audits.length ? Math.round((audits.reduce((s, a) => s + a.portion_score, 0) / audits.length) * 10) / 10 : 100;
+      const flags = audits.filter((a) => a.status !== 'COMPLIANT').length;
+      document.getElementById('an-kpi-comp').textContent = `${avgComp}%`;
+      document.getElementById('an-kpi-port').textContent = `${avgPort}%`;
+      document.getElementById('an-kpi-audits').textContent = audits.length;
+      document.getElementById('an-kpi-flags').textContent = flags;
+
+      const vendors = computeVendorScorecards();
+      const vMap = Object.fromEntries(vendors.map((v) => [v.id, v.name])), cMap = Object.fromEntries(state.db.centers.map((c) => [c.id, c.name]));
+      document.getElementById('vendor-sla-tbody').innerHTML = vendors.map((v) => {
+        const gCls = v.grade === 'A' ? 'badge-green' : v.grade === 'B' ? 'badge-sky' : v.grade === 'C' ? 'badge-amber' : 'badge-red';
+        return `<tr><td><strong>${escapeHtml(v.name)}</strong><div style="font-size:11px;color:var(--ink-muted);">${escapeHtml(v.contract_tier)}</div></td><td>${escapeHtml(v.district)}</td><td class="mono">${v.audit_count}</td><td class="mono">${v.timeliness_score}%</td><td class="mono">${v.portion_compliance}%</td><td class="mono">${v.menu_adherence}%</td><td class="mono">${v.avg_delay_min} min</td><td>${escapeHtml(v.top_anomaly)}</td><td><span class="badge ${gCls}">${v.sla_score}% · Grade ${v.grade}</span></td></tr>`;
+      }).join('');
+      document.getElementById('recent-audits-tbody').innerHTML = audits.slice(0, 25).map((a) => {
+        const stCls = a.status === 'COMPLIANT' ? 'badge-green' : a.status === 'DEVIATION' ? 'badge-amber' : 'badge-red';
+        const devTxt = a.deviations?.length ? a.deviations.map((d) => d.item || d.type).join(', ') : 'None';
+        return `<tr><td class="mono">${escapeHtml(a.audit_date)}</td><td>${escapeHtml(cMap[a.center_id] || a.center_id)}</td><td>${escapeHtml(vMap[a.vendor_id] || a.vendor_id)}</td><td>${escapeHtml(a.day_of_week)}</td><td class="mono">${a.compliance_score}%</td><td class="mono">${a.delivery_delay_min}m</td><td><span class="badge ${stCls}">${escapeHtml(a.status)}</span></td><td style="font-size:12px;">${escapeHtml(devTxt)}</td></tr>`;
+      }).join('');
+      if (!document.getElementById('ptab-analytics').classList.contains('hidden')) window.PlateCharts.drawVendorSlaChart(document.getElementById('vendor-sla-chart'), vendors);
+    }
+
+    function calcDurationDays(startStr, endStr) {
+      if (!startStr || !endStr) return 1;
+      const d1 = new Date(startStr + 'T00:00:00');
+      const d2 = new Date(endStr + 'T00:00:00');
+      const diff = Math.round((d2 - d1) / 86400000) + 1;
+      return Math.max(1, isNaN(diff) ? 1 : diff);
+    }
+
+    function updateProgramDurationPreview() {
+      const s = document.getElementById('prog-start').value;
+      const e = document.getElementById('prog-end').value;
+      const days = calcDurationDays(s, e);
+      const el = document.getElementById('prog-duration-preview');
+      if (el) el.textContent = `${days} day${days === 1 ? '' : 's'}`;
+    }
+
+    function renderProviderPrograms() {
+      const progs = state.db.programs || [];
+      const regs = state.db.program_registrations || [];
+      const listEl = document.getElementById('provider-programs-list');
+      const filterEl = document.getElementById('prog-log-filter');
+      const prevFilter = filterEl.value || 'ALL';
+
+      filterEl.innerHTML = '<option value="ALL">All Programs</option>' +
+        progs.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.title)}</option>`).join('');
+      if (progs.some((p) => p.id === prevFilter)) filterEl.value = prevFilter;
+
+      if (!progs.length) {
+        listEl.innerHTML = '<div style="color:var(--ink-muted);font-size:13px;">No programs created yet.</div>';
+      } else {
+        listEl.innerHTML = progs.map((p) => {
+          const count = regs.filter((r) => r.program_id === p.id).length;
+          const pct = Math.min(100, Math.round((count / Math.max(1, Number(p.capacity || 1))) * 100));
+          const isActive = p.status === 'ACTIVE';
+          return `
+            <div style="border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--surface-alt);">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                <div>
+                  <strong style="font-size:14.5px;">${escapeHtml(p.title)}</strong>
+                  <div style="font-size:12px;color:var(--ink-muted);">${escapeHtml(p.center_name)} · ${escapeHtml(p.meal_window)}</div>
+                </div>
+                <span class="badge ${isActive ? 'badge-green' : 'badge-slate'}">${escapeHtml(p.status)}</span>
+              </div>
+              <div style="font-size:12px;margin-bottom:8px;">
+                <span class="mono">${escapeHtml(p.start_date)} &rarr; ${escapeHtml(p.end_date)}</span> · <strong>${p.duration_days} days</strong> · Enrolled: <strong>${count}/${p.capacity}</strong>
+              </div>
+              <div class="progress-bar" style="margin-bottom:10px;"><div class="progress-fill" style="width:${pct}%;"></div></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-outline btn-sm prog-view-logs-btn" data-pid="${escapeHtml(p.id)}" type="button">View Registration Logs (${count})</button>
+                <button class="btn btn-outline btn-sm prog-toggle-btn" data-pid="${escapeHtml(p.id)}" type="button">${isActive ? 'Close Registration' : 'Reopen Program'}</button>
+              </div>
+            </div>`;
+        }).join('');
+
+        listEl.querySelectorAll('.prog-view-logs-btn').forEach((btn) => btn.addEventListener('click', () => {
+          document.getElementById('prog-log-filter').value = btn.dataset.pid;
+          renderProgramLogs();
+        }));
+        listEl.querySelectorAll('.prog-toggle-btn').forEach((btn) => btn.addEventListener('click', async () => {
+          const p = state.db.programs.find((x) => x.id === btn.dataset.pid);
+          if (!p) return;
+          p.status = p.status === 'ACTIVE' ? 'CLOSED' : 'ACTIVE';
+          saveDb(state.db);
+          await fbPut(`platevision/programs/${p.id}`, p);
+          renderProviderPrograms();
+        }));
+      }
+
+      renderProgramLogs();
+    }
+
+    function renderProgramLogs() {
+      const filterPid = document.getElementById('prog-log-filter').value || 'ALL';
+      const regs = (state.db.program_registrations || []).filter((r) => filterPid === 'ALL' || r.program_id === filterPid);
+      const tbody = document.getElementById('prog-logs-tbody');
+      tbody.innerHTML = regs.length
+        ? regs.map((r) => `
+            <tr>
+              <td class="mono" style="font-size:12px;">${escapeHtml((r.registered_at || '').replace('T', ' ').slice(0, 19))}</td>
+              <td><strong>${escapeHtml(r.program_title)}</strong></td>
+              <td>${escapeHtml(r.user_name)}</td>
+              <td class="mono">${escapeHtml(r.beneficiary_code)}</td>
+              <td>${escapeHtml(r.center_id)}</td>
+              <td><span class="badge badge-green">${escapeHtml(r.status)}</span></td>
+            </tr>`).join('')
+        : '<tr><td colspan="6" style="color:var(--ink-muted);">No registrations logged for this selection yet.</td></tr>';
+    }
+
+    async function loadProviderView() {
+      document.getElementById('cv-vendor').innerHTML = state.db.vendors.map((v) => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name)} (${escapeHtml(v.district)})</option>`).join('');
+      document.getElementById('cv-day').value = todayDayName();
+      if (!state.cvLoadedImage) { const c = document.getElementById('cv-canvas'); window.PlateSamples.generateSampleThali('monday_compliant', c); snapshotCleanCvImage(c); }
+      await renderRoster(); renderMenus(); renderAnalytics(); renderProviderPrograms();
+    }
+
+    function bindProviderEvents() {
+      document.querySelectorAll('[data-ptab]').forEach((btn) => btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-ptab]').forEach((b) => b.classList.remove('active')); btn.classList.add('active');
+        const target = btn.dataset.ptab;
+        ['qr', 'cv', 'menu', 'analytics', 'programs'].forEach((t) => {
+          const panel = document.getElementById(`ptab-${t}`);
+          panel.classList.toggle('hidden', t !== target);
+          if (t === target) {
+            panel.classList.remove('tab-panel-anim');
+            void panel.offsetWidth;
+            panel.classList.add('tab-panel-anim');
+          }
+        });
+        if (target === 'analytics') window.PlateCharts.drawVendorSlaChart(document.getElementById('vendor-sla-chart'), computeVendorScorecards());
+        if (target === 'programs') renderProviderPrograms();
+      }));
+      document.getElementById('prog-start').value = todayIso();
+      document.getElementById('prog-end').value = new Date(Date.now() + 13 * 86400000).toISOString().slice(0, 10);
+      updateProgramDurationPreview();
+      document.getElementById('prog-start').addEventListener('change', updateProgramDurationPreview);
+      document.getElementById('prog-end').addEventListener('change', updateProgramDurationPreview);
+      document.getElementById('prog-log-filter').addEventListener('change', renderProgramLogs);
+      document.getElementById('create-program-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const title = document.getElementById('prog-title').value.trim();
+        const cid = document.getElementById('prog-center').value;
+        const center = state.db.centers.find((c) => c.id === cid) || state.db.centers[0];
+        const startDate = document.getElementById('prog-start').value;
+        const endDate = document.getElementById('prog-end').value;
+        if (endDate < startDate) { alert('End Date must be on or after Start Date.'); return; }
+        const prog = {
+          id: 'prg_' + Math.random().toString(36).slice(2, 10),
+          title,
+          center_id: center.id,
+          center_name: center.name,
+          start_date: startDate,
+          end_date: endDate,
+          duration_days: calcDurationDays(startDate, endDate),
+          meal_window: document.getElementById('prog-window').value.trim() || '12:00 - 13:30',
+          capacity: parseInt(document.getElementById('prog-capacity').value || '150', 10),
+          description: document.getElementById('prog-desc').value.trim(),
+          status: 'ACTIVE',
+          created_by: state.user.name,
+          created_at: nowTimeIso(),
+        };
+        state.db.programs.unshift(prog);
+        saveDb(state.db);
+        await fbPut(`platevision/programs/${prog.id}`, prog);
+        document.getElementById('create-program-form').reset();
+        document.getElementById('prog-start').value = todayIso();
+        document.getElementById('prog-end').value = new Date(Date.now() + 13 * 86400000).toISOString().slice(0, 10);
+        document.getElementById('prog-window').value = '12:00 - 13:30';
+        document.getElementById('prog-capacity').value = '150';
+        updateProgramDurationPreview();
+        const box = document.getElementById('prog-create-alert');
+        box.textContent = `Program "${prog.title}" published (${prog.duration_days} days) and synced to Firebase!`;
+        box.classList.remove('hidden');
+        renderProviderPrograms();
+      });
+      document.getElementById('btn-provider-refresh').addEventListener('click', async () => {
+        await syncFromFirebase();
+        await loadProviderView();
+      });
+      document.getElementById('roster-status-filter').addEventListener('change', renderRoster);
+      document.getElementById('manual-scan-form').addEventListener('submit', async (e) => { e.preventDefault(); const r = document.getElementById('scan-input').value.trim(); if (r) await submitQrScan(r); });
+      document.getElementById('btn-start-cam-qr').addEventListener('click', startQrCamera);
+      document.getElementById('btn-stop-cam-qr').addEventListener('click', stopQrCamera);
+      document.getElementById('qr-image-upload').addEventListener('change', async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        if (!('BarcodeDetector' in window)) { showScanResult('err', 'Browser BarcodeDetector unavailable here. Paste payload or click Scan on the roster.'); return; }
+        try {
+          const codes = await new window.BarcodeDetector({ formats: ['qr_code'] }).detect(await createImageBitmap(f));
+          if (codes.length > 0) { document.getElementById('scan-input').value = codes[0].rawValue; await submitQrScan(codes[0].rawValue); }
+          else showScanResult('err', 'No QR code detected in the uploaded image.');
+        } catch (err) { showScanResult('err', 'QR image decode error: ' + err.message); }
+      });
+      document.getElementById('cv-file-input').addEventListener('change', (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        const img = new Image();
+        img.onload = () => {
+          const c = document.getElementById('cv-canvas'), sc = Math.min(1, 640 / img.width);
+          c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); snapshotCleanCvImage(c); URL.revokeObjectURL(img.src);
+        };
+        img.src = URL.createObjectURL(f);
+      });
+      document.querySelectorAll('.sample-thali-btn').forEach((btn) => btn.addEventListener('click', () => {
+        const p = btn.dataset.preset, c = document.getElementById('cv-canvas');
+        window.PlateSamples.generateSampleThali(p, c); snapshotCleanCvImage(c);
+        if (p.startsWith('monday')) { document.getElementById('cv-day').value = 'Monday'; document.getElementById('cv-delay').value = p === 'monday_deviation' ? '18' : '2'; }
+        else if (p === 'wednesday_khichdi') { document.getElementById('cv-day').value = 'Wednesday'; document.getElementById('cv-delay').value = '0'; }
+      }));
+      document.getElementById('btn-run-cv').addEventListener('click', () => {
+        const stage = document.querySelector('.cv-stage');
+        stage.classList.add('scanning');
+        setTimeout(() => {
+          runCvAnalysis();
+          stage.classList.remove('scanning');
+        }, 420);
+      });
+    }
+
+    function bindFirebaseModal() {
+      const modal = document.getElementById('firebase-modal');
+      document.getElementById('btn-firebase-modal').addEventListener('click', () => { modal.classList.remove('hidden'); refreshFirebaseStatus(); });
+      document.getElementById('btn-close-fb-modal').addEventListener('click', () => modal.classList.add('hidden'));
+      document.getElementById('fb-config-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        state.fbApiKey = document.getElementById('fb-api-key').value.trim();
+        localStorage.setItem(FB_KEY_STORAGE, state.fbApiKey);
+        await refreshFirebaseStatus();
+      });
+      document.getElementById('btn-fb-sync-now').addEventListener('click', async () => {
+        const claimsObj = {};
+        state.db.meal_claims.forEach((c) => {
+          if (!claimsObj[c.claim_date]) claimsObj[c.claim_date] = {};
+          claimsObj[c.claim_date][c.user_id] = c;
+        });
+        const regObj = {};
+        (state.db.program_registrations || []).forEach((r) => {
+          if (!regObj[r.program_id]) regObj[r.program_id] = {};
+          regObj[r.program_id][r.user_id] = r;
+        });
+        const ok = await fbPatch('platevision', {
+          centers: Object.fromEntries(state.db.centers.map((c) => [c.id, c])),
+          vendors: Object.fromEntries(state.db.vendors.map((v) => [v.id, v])),
+          menu_plans: Object.fromEntries(state.db.menu_plans.map((m) => [m.day_of_week, m])),
+          users: Object.fromEntries(state.db.users.map((u) => [u.id, u])),
+          meal_claims: claimsObj,
+          plate_audits: Object.fromEntries(state.db.plate_audits.map((a) => [a.id, a])),
+          programs: Object.fromEntries((state.db.programs || []).map((p) => [p.id, p])),
+          program_registrations: regObj,
+        });
+        alert(ok ? 'Full PlateVision data synced to Firebase RTDB!' : 'Sync blocked (401 Permission denied). Add Firebase Web API Key and sign in, or enable RTDB rules.');
+        await refreshFirebaseStatus();
+      });
+      document.getElementById('btn-reset-demo-db').addEventListener('click', () => {
+        localStorage.removeItem(STORE_KEY);
+        localStorage.removeItem(SESSION_KEY);
+        state.db = loadDb();
+        state.user = null;
+        modal.classList.add('hidden');
+        showAuthView();
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      bindAuthEvents(); bindPersonEvents(); bindProviderEvents(); bindFirebaseModal();
+      await syncFromFirebase();
+      const opts = state.db.centers.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.district)})</option>`).join('');
+      ['reg-center', 'cv-center', 'prog-center'].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = opts; });
+      await refreshFirebaseStatus();
+      const savedUid = localStorage.getItem(SESSION_KEY);
+      if (savedUid) {
+        const u = state.db.users.find((x) => x.id === savedUid);
+        if (u) { state.user = u; enterApp(); }
+      } else {
+        showAuthView();
+      }
+      // Live background sync every 10s so Person QR status & Provider Roster/Programs update across devices
+      setInterval(async () => {
+        if (!state.user) return;
+        const synced = await syncFromFirebase();
+        if (!synced) return;
+        if (state.user.role === 'person') await loadPersonView();
+        else { await renderRoster(); renderProviderPrograms(); }
+      }, 10000);
+    });
+  })();
+  </script>
+</body>
+</html>
